@@ -1,0 +1,95 @@
+name: Prepare release draft
+on:
+  push:
+    branches: ['release-draft/2.8.3']
+    paths: ['.github/workflows/prepare-release-draft.yml']
+permissions:
+  contents: write
+concurrency:
+  group: draft-2.8.3
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: '2.8.3'
+      TAG: '2.8.3'
+      OLD_TAG: '2.8.2'
+      MODULE: 'AdamSmartSearchUI'
+      NEW_FILE: 'Console/HealthCommand.php'
+      SOURCE_SHA: 'f2d3ca3510d853226be71f24c27b6fe504129eec'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'f2d3ca3510d853226be71f24c27b6fe504129eec'
+          persist-credentials: false
+      - name: Build and verify package using previous release inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/release"
+          gh release download "$OLD_TAG" --pattern "$MODULE.zip" --dir "$RUNNER_TEMP/previous"
+          python3 - <<'PY'
+          import os, json, pathlib, zipfile, subprocess
+          module, version, new_file = (os.environ[k] for k in ('MODULE','VERSION','NEW_FILE'))
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          previous = tmp/'previous'/(module+'.zip')
+          target = tmp/'release'/(module+'.zip')
+          assert json.loads(pathlib.Path('module.json').read_text())['version'] == version
+          assert pathlib.Path('version.txt').read_text().strip() == version
+          with zipfile.ZipFile(previous) as z:
+              old = {i.filename for i in z.infolist() if not i.is_dir()}
+          assert old and all(p.startswith(module+'/') for p in old), 'Unexpected archive root'
+          paths = {p[len(module)+1:] for p in old} | {new_file}
+          forbidden = {'.git','.github','.gitignore','.gitattributes','__MACOSX','.DS_Store','scripts','tests','node_modules'}
+          for p in sorted(paths):
+              f = pathlib.PurePosixPath(p)
+              assert not f.is_absolute() and '..' not in f.parts and not (set(f.parts) & forbidden), 'Unexpected prior archive entry: '+p
+              assert pathlib.Path(p).is_file() and not pathlib.Path(p).is_symlink(), 'Missing source file: '+p
+              if p.endswith('.php') and not p.endswith('.blade.php'):
+                  subprocess.run(['php','-l',p], check=True)
+          with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+              for p in sorted(paths):
+                  z.write(p,module+'/'+p)
+          with zipfile.ZipFile(target) as z:
+              assert z.testzip() is None
+              assert set(z.namelist()) == old | {module+'/'+new_file}
+              print('\n'.join(z.namelist()))
+          PY
+          cd "$RUNNER_TEMP/release"
+          sha256sum "$MODULE.zip" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Create unpublished release with verified assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' | grep -Fx "$TAG"; then
+            echo 'Release already exists; refusing to replace it.' >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo 'Tag already exists; refusing to reuse it.' >&2
+            exit 1
+          else
+            status=$?
+            test "$status" -eq 2
+          fi
+          cd "$RUNNER_TEMP/release"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          # 🔎 AdamSmartSearchUI 2.8.3
+          
+          A compatibility update for Dark Mode and UpdateGuard integration.
+          
+          ## ✨ What's Changed
+          
+          - Improved styling for the official FreeScout Dark Mode module, including search results, toolbar, suggestions and pagination.
+          - Added a read-only installation/integration health check for UpdateGuard.
+          - Added SHA-256 release archive verification support.
+          - Prevented accidental replacement of existing release checksums.
+          
+          No new database migration or FreeScout core modification is required.
+          NOTES
+          gh release create "$TAG" "$MODULE.zip" SHA256SUMS --draft --target "$SOURCE_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release view "$TAG" --json url,isDraft,assets --jq '{url,isDraft,assets:[.assets[].name]}'
