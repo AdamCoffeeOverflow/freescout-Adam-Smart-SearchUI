@@ -26,3 +26,25 @@ for(const name of ['renderDd','renderHistoryList','renderHistoryLoading']) {
 assert.ok(php.includes("if ((string)$request->get('advanced', '') !== '1' && $schemaOk"));
 assert.ok(view.includes('name="advanced" value="1"'));
 console.log('Advanced Search regression checks passed.');
+
+const filterNames = ['mailbox_id','status','assignee_id','sort','folder_id','field_id'];
+for (const name of filterNames) {
+  assert.ok(view.includes('for="smart-'+name+'"'),name+' label');
+  assert.ok(view.includes('id="smart-'+name+'" name="'+name+'"'),name+' control');
+}
+assert.ok(view.includes('class="smart-more-filters" @if($extraCount) open @endif'));
+assert.ok(view.includes('$baseSort = $currentParams;'));
+assert.ok(view.includes('$base = $currentParams;'));
+assert.ok(view.includes('smart-filter-chip'));
+assert.ok(view.includes('smart-empty-state'));
+assert.ok(view.includes('smart-mailbox-col'));
+assert.ok(view.includes('adamsmartsearchui-bulk-form'));
+assert.ok(js.includes('fieldRequest !== xhr'));
+assert.ok(js.includes("fieldSelect.addEventListener('change', syncContentOption)"));
+for(const locale of ['en','fr']) {
+  const messages = fs.readFileSync('Resources/lang/'+locale+'/messages.php','utf8');
+  for(const key of ['workspace_intro','search_filters','reset_filters','more_filters','apply_filters','active_filter_count','applied_filters','remove_filter','clear_filters','page_number','empty_hint','first_page']) {
+    assert.ok(messages.includes("'"+key+"' =>"),locale+' '+key);
+  }
+}
+console.log('Workspace layout and filter contracts passed.');
