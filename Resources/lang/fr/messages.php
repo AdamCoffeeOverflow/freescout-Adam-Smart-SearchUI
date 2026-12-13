@@ -1,6 +1,18 @@
 <?php
 
 return [
+    'workspace_intro' => 'Trouvez des conversations par mot-clé, numéro de ticket, client ou filtres.',
+    'search_filters' => 'Recherche et filtres',
+    'reset_filters' => 'Tout réinitialiser',
+    'more_filters' => 'Plus de filtres',
+    'apply_filters' => 'Appliquer les filtres',
+    'active_filter_count' => '{0} Aucun filtre appliqué|{1} :count filtre appliqué|[2,*] :count filtres appliqués',
+    'applied_filters' => 'Filtres appliqués',
+    'remove_filter' => 'Retirer :filter',
+    'clear_filters' => 'Effacer les filtres',
+    'page_number' => 'Page :page',
+    'empty_hint' => 'Essayez un autre terme de recherche ou retirez un filtre.',
+    'first_page' => 'Première page',
     // Page
     'page_title' => 'Recherche intelligente',
     'schema_missing' => 'La table des conversations FreeScout est indisponible.',
