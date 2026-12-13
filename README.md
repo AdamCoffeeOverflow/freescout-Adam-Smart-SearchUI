@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Version 2.8.5</strong> ·
+  <strong>Version 2.8.6</strong> ·
   <a href="https://adamcoffeeoverflow.com">AdamCoffeeOverflow</a> ·
   AGPL-3.0
 </p>
@@ -19,6 +19,14 @@
 AdamSmartSearchUI adds an always-visible navbar search and a dedicated Smart Search workspace without modifying FreeScout core files.
 
 Version 2.8.2 is the FreeScout 1.8.233 compatibility and source-reverification release. The 2.8.0 security, privacy, search-bound, wildcard, throttling, and bulk-truthfulness hardening remains intact; the FreeScout contracts used by Smart Search were rechecked against the exact 1.8.233 source before this release.
+
+## Advanced Search access (2.8.6)
+
+- Select **Advanced** (filter icon on narrower desktops) next to the normal Search button to open the full search workspace, with or without a query.
+- The suggestions dropdown always offers Advanced Search, even with no recent searches or suggestions. Mobile search includes the same action.
+- `Ctrl+Shift+F` / `Cmd+Shift+F` opens the workspace from non-editable areas when the browser delivers the shortcut. The native quick-search keyboard shortcut remains unchanged.
+- Normal quick search retains exact-ticket redirects; explicit Advanced Search stays in the workspace for numeric queries too.
+- English and French labels, native appearance styling, no migration or authorization changes.
 
 ## Screenshots
 
