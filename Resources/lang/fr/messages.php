@@ -69,6 +69,9 @@ return [
     // Inline topbar + suggest (JS)
     'inline_placeholder' => 'Rechercher…',
     'focus_search' => 'Mettre le focus sur la recherche',
+    'advanced' => 'Avancée',
+    'advanced_search' => 'Recherche avancée',
+    'advanced_hint' => 'Rechercher avec des filtres et plus d’options',
     'open_smart_search' => 'Ouvrir la recherche intelligente',
     'suggestions' => 'Suggestions',
     'search_smart_for' => 'Rechercher “:q”',

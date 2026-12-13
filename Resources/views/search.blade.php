@@ -13,6 +13,7 @@
     <div class="panel panel-default">
         <div class="panel-body">
             <form method="GET" action="{{ route('adamsmartsearchui.search') }}" class="form-horizontal adamsmartsearch-form">
+                <input type="hidden" name="advanced" value="1">
                 <div class="form-group">
                     <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.query') }}</label>
                     <div class="col-sm-10">

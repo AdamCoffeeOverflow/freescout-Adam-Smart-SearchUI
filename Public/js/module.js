@@ -45,6 +45,9 @@
         inlinePlaceholder: getCfgAttr('data-i18n-inline-placeholder', 'Search...'),
         focusSearch: getCfgAttr('data-i18n-focus-search', 'Focus search'),
         openSmartSearch: getCfgAttr('data-i18n-open-smart-search', 'Open Smart Search'),
+        advanced: getCfgAttr('data-i18n-advanced', 'Advanced'),
+        advancedSearch: getCfgAttr('data-i18n-advanced-search', 'Advanced Search'),
+        advancedHint: getCfgAttr('data-i18n-advanced-hint', 'Search with filters and more options'),
         suggestions: getCfgAttr('data-i18n-suggestions', 'Suggestions'),
         searchSmartFor: getCfgAttr('data-i18n-search-smart-for', 'Search Smart for “:q”'),
         enter: getCfgAttr('data-i18n-enter', 'Enter'),
@@ -408,6 +411,36 @@
       bindSmartSearchMailboxFields();
 
       // FreeScout 1.8.255 provides its own desktop search form and mobile dropdown.
+      function advancedSearchUrl(query) {
+        var q = String(query || '').trim();
+        return smartUrl + (smartUrl.indexOf('?') >= 0 ? '&' : '?') + 'advanced=1' + (q ? '&q=' + encodeURIComponent(q) : '');
+      }
+
+      function addAdvancedButton(formEl) {
+        if (!formEl || !smartUrl || formEl.querySelector('.adamsmartsearchui-more')) return;
+        var group = formEl.querySelector('.input-group-btn');
+        if (!group) return;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-default adamsmartsearchui-more';
+        decorateAdvancedButton(button);
+        group.appendChild(button);
+      }
+
+      function decorateAdvancedButton(button) {
+        button.setAttribute('aria-label', I18N.advancedSearch);
+        button.setAttribute('title', I18N.advancedSearch);
+        clearNode(button);
+        var icon = document.createElement('i');
+        icon.className = 'glyphicon glyphicon-filter';
+        icon.setAttribute('aria-hidden', 'true');
+        button.appendChild(icon);
+        var label = document.createElement('span');
+        label.className = 'adamsmartsearchui-advanced-label';
+        label.textContent = I18N.advanced;
+        button.appendChild(label);
+      }
+
       var nativeSearchForm = document.querySelector('form.nav-search-form');
 
       function ensureInlineTopbarSearch() {
@@ -447,7 +480,6 @@
             var searchButton = document.createElement('button');
             var searchIcon = document.createElement('i');
             var moreButton = document.createElement('button');
-            var moreIcon = document.createElement('i');
             var hiddenSubmit = document.createElement('button');
 
             form.className = 'navbar-form adamsmartsearchui-inline-form';
@@ -474,10 +506,7 @@
 
             moreButton.className = 'btn btn-default adamsmartsearchui-more';
             moreButton.type = 'button';
-            moreButton.setAttribute('aria-label', I18N.openSmartSearch);
-            moreButton.setAttribute('title', I18N.openSmartSearch);
-            moreIcon.className = 'glyphicon glyphicon-option-vertical';
-            moreButton.appendChild(moreIcon);
+            decorateAdvancedButton(moreButton);
 
             hiddenSubmit.type = 'submit';
             hiddenSubmit.className = 'hidden';
@@ -537,19 +566,18 @@
       function bindTopbarSearch(li, formEl, placeInlineSearchItem, isMobileTopbarLayout) {
           try {
             var inputEl = formEl && formEl.querySelector('input[name="q"]');
-            var moreBtn = li.querySelector('button.adamsmartsearchui-more');
+            if (!formEl || formEl.getAttribute('data-smart-search-bound') === '1') return;
+            formEl.setAttribute('data-smart-search-bound', '1');
+            addAdvancedButton(formEl);
+            var moreBtn = formEl.querySelector('button.adamsmartsearchui-more');
             if (formEl && inputEl) {
               // "More" always opens the Smart Search page (dumb-proof escape hatch).
               if (moreBtn) {
                 moreBtn.addEventListener('click', function (ev) {
                   try { ev.preventDefault(); } catch (e) {}
                   var q = (inputEl.value || '').toString().trim();
-                  var url = smartUrl;
-                  if (q) {
-                    url = smartUrl + (smartUrl.indexOf('?') >= 0 ? '&' : '?') + 'q=' + encodeURIComponent(q);
-                    rememberQuery(q);
-                  }
-                  window.location.href = url;
+                  if (q) rememberQuery(q);
+                  window.location.href = advancedSearchUrl(q);
                 });
               }
 
@@ -768,6 +796,19 @@
                 parent.appendChild(head);
               }
 
+              function appendAdvancedShortcut(parent) {
+                if (!smartUrl) return;
+                parent.appendChild(buildSuggestItem({
+                  kind: 'advanced',
+                  href: advancedSearchUrl(inputEl.value),
+                  extraClass: 'adamsmartsearchui-suggest-advanced',
+                  numIconClass: 'glyphicon glyphicon-filter',
+                  subjectText: I18N.advancedSearch,
+                  metaText: I18N.advancedHint
+                }));
+                appendSeparator(parent);
+              }
+
               function renderDd(items) {
                 items = items || [];
                 var qNow = (inputEl && inputEl.value) ? (inputEl.value || '') : '';
@@ -776,6 +817,7 @@
                 var any = false;
 
                 clearNode(dd);
+                appendAdvancedShortcut(frag);
                 appendHeading(frag, I18N.suggestions || 'Suggestions');
 
                 if (smartUrl && qTrim) {
@@ -820,7 +862,7 @@
                   }));
                 }
 
-                if (!any && !(smartUrl && qTrim)) {
+                if (!any && !smartUrl) {
                   hideDd();
                   return;
                 }
@@ -832,14 +874,11 @@
 
               function renderHistoryList(arr) {
                 arr = arr || [];
-                if (!arr.length || !smartUrl) {
-                  hideDd();
-                  return;
-                }
+                if (!smartUrl) { hideDd(); return; }
                 clearNode(dd);
                 var frag = document.createDocumentFragment();
-                appendHeading(frag, I18N.recentSearches || 'Recent searches');
-                appendSeparator(frag);
+                appendAdvancedShortcut(frag);
+                if (arr.length) appendHeading(frag, I18N.recentSearches || 'Recent searches');
                 var any = false;
                 for (var i = 0; i < arr.length; i++) {
                   var hi = arr[i] || null;
@@ -874,10 +913,6 @@
                     }));
                   }
                 }
-                if (!any) {
-                  hideDd();
-                  return;
-                }
                 dd.appendChild(frag);
                 showDd();
                 lastItems = [];
@@ -887,6 +922,7 @@
               function renderHistoryLoading() {
                 clearNode(dd);
                 var frag = document.createDocumentFragment();
+                appendAdvancedShortcut(frag);
                 appendHeading(frag, I18N.recentSearches || 'Recent searches');
                 appendSeparator(frag);
                 frag.appendChild(buildSuggestItem({
@@ -906,7 +942,7 @@
                 try {
                   var arr = loadHistory();
                   if (!arr || !arr.length || !smartUrl) {
-                    hideDd();
+                    renderHistoryList([]);
                     return;
                   }
 
@@ -950,11 +986,12 @@
                     renderHistory();
                     return;
                   }
-                  // Too short: hide dropdown (keep it simple).
+                  // Keep the Advanced shortcut even before suggestions can load.
                   if (q.length < 2 || !suggestUrl) {
-                    hideDd();
+                    renderDd([]);
                     return;
                   }
+                  renderDd([]);
                   var url = suggestUrl + (suggestUrl.indexOf('?') >= 0 ? '&' : '?') + 'q=' + encodeURIComponent(q);
                   if (abortCtl) { try { abortCtl.abort(); } catch(e) {} }
                   abortCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -972,7 +1009,7 @@
                         if (document.activeElement === inputEl && (inputEl.value || '').trim() === q) renderDd((data && data.items) || []);
                       })
                       .catch(function () {
-                        hideDd();
+                        if (document.activeElement === inputEl && (inputEl.value || '').trim() === q) renderDd([]);
                       });
                   } else if (window.jQuery && typeof window.jQuery.getJSON === 'function') {
                     window.jQuery.getJSON(url)
@@ -980,13 +1017,13 @@
                         if (document.activeElement === inputEl && (inputEl.value || '').trim() === q) renderDd((data && data.items) || []);
                       })
                       .fail(function () {
-                        hideDd();
+                        if (document.activeElement === inputEl && (inputEl.value || '').trim() === q) renderDd([]);
                       });
                   } else {
-                    hideDd();
+                    renderDd([]);
                   }
                 } catch (e) {
-                  hideDd();
+                  renderDd([]);
                 }
               }, 180);
 
@@ -1032,6 +1069,7 @@
                   try {
                     var qNow2 = (inputEl.value || '').toString();
                     var kind2 = links[activeIndex].getAttribute('data-kind') || '';
+                    if (kind2 === 'history-loading') return;
                     if (kind2 === 'conv') {
                       var idx2 = parseInt(links[activeIndex].getAttribute('data-idx') || '-1', 10);
                       if (!isNaN(idx2) && idx2 >= 0 && lastItems && lastItems[idx2]) {
@@ -1062,6 +1100,7 @@
                   try {
                     var qNow3 = (inputEl.value || '').toString();
                     var kind = a.getAttribute('data-kind') || '';
+                    if (kind === 'history-loading') return;
                     if (kind === 'conv') {
                       var idx = parseInt(a.getAttribute('data-idx') || '-1', 10);
                       if (!isNaN(idx) && idx >= 0 && lastItems && lastItems[idx]) {
@@ -1199,6 +1238,17 @@
       document.addEventListener('keydown', function (ev) {
         try {
           if (!ev || ev.defaultPrevented) return;
+          var isAdvanced = ev.shiftKey && (ev.ctrlKey || ev.metaKey) && !ev.altKey && String(ev.key || '').toLowerCase() === 'f';
+          if (isAdvanced && smartUrl && showInline && !isTypingTarget(ev.target)) {
+            var inputs = document.querySelectorAll('form.nav-search-form input[name="q"], form.form-nav-search input[name="q"], form.adamsmartsearchui-inline-form input[name="q"]');
+            var query = '';
+            for (var i = 0; i < inputs.length; i++) {
+              if (inputs[i].getClientRects().length) { query = inputs[i].value || ''; break; }
+            }
+            ev.preventDefault();
+            window.location.href = advancedSearchUrl(query);
+            return;
+          }
           var isSlash = (ev.key === '/');
           var isCtrlK = (ev.key && (ev.key.toLowerCase ? ev.key.toLowerCase() : ev.key) === 'k') && (ev.ctrlKey || ev.metaKey);
           if (!isSlash && !isCtrlK) return;
