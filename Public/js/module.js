@@ -922,6 +922,7 @@
               function renderHistoryLoading() {
                 clearNode(dd);
                 var frag = document.createDocumentFragment();
+                appendAdvancedShortcut(frag);
                 appendHeading(frag, I18N.recentSearches || 'Recent searches');
                 appendSeparator(frag);
                 frag.appendChild(buildSuggestItem({
@@ -1019,10 +1020,10 @@
                         if (document.activeElement === inputEl && (inputEl.value || '').trim() === q) renderDd([]);
                       });
                   } else {
-                    hideDd();
+                    renderDd([]);
                   }
                 } catch (e) {
-                  hideDd();
+                  renderDd([]);
                 }
               }, 180);
 
@@ -1068,6 +1069,7 @@
                   try {
                     var qNow2 = (inputEl.value || '').toString();
                     var kind2 = links[activeIndex].getAttribute('data-kind') || '';
+                    if (kind2 === 'history-loading') return;
                     if (kind2 === 'conv') {
                       var idx2 = parseInt(links[activeIndex].getAttribute('data-idx') || '-1', 10);
                       if (!isNaN(idx2) && idx2 >= 0 && lastItems && lastItems[idx2]) {
@@ -1098,6 +1100,7 @@
                   try {
                     var qNow3 = (inputEl.value || '').toString();
                     var kind = a.getAttribute('data-kind') || '';
+                    if (kind === 'history-loading') return;
                     if (kind === 'conv') {
                       var idx = parseInt(a.getAttribute('data-idx') || '-1', 10);
                       if (!isNaN(idx) && idx >= 0 && lastItems && lastItems[idx]) {
