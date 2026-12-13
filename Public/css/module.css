@@ -648,7 +648,43 @@ html[data-fs-mode] .adamsmartsearchui-suggest {
 }
 html[data-fs-mode] .adamsmartsearchui-suggest-head { color: var(--fs-text-muted); }
 html[data-fs-mode] .adamsmartsearchui-suggest-sep { background: var(--fs-border); }
-html[data-fs-mode] .adamsmartsearchui-suggest-item { color: var(--fs-text); }
+html[data-fs-mode] .adamsmartsearchui-suggest-item,
+html[data-fs-mode] .adamsmartsearchui-suggest-item:link,
+html[data-fs-mode] .adamsmartsearchui-suggest-item:visited { color: var(--fs-text); }
 html[data-fs-mode] .adamsmartsearchui-suggest-item:hover,
 html[data-fs-mode] .adamsmartsearchui-suggest-item:focus,
 html[data-fs-mode] .adamsmartsearchui-suggest-item.active { background: var(--fs-hover); color: var(--fs-text); }
+
+/* The search workspace follows the core palette in both appearance modes. */
+html[data-fs-mode] .adamsmartsearchui-bulk-toolbar {
+  background: var(--fs-surface-alt);
+  border-color: var(--fs-border);
+  border-radius: var(--fs-radius);
+  color: var(--fs-text);
+}
+html[data-fs-mode] .adamsmartsearchui-results-table > thead > tr > th {
+  background-color: var(--fs-surface-alt);
+  color: var(--fs-text-soft);
+  border-color: var(--fs-border);
+}
+html[data-fs-mode] .adamsmartsearchui-results-table > tbody > tr > td {
+  background-color: var(--fs-surface);
+  color: var(--fs-text);
+  border-color: var(--fs-border);
+}
+html[data-fs-mode] .adamsmartsearchui-results-table.table-striped > tbody > tr:nth-of-type(odd) > td { background-color: var(--fs-surface-alt); }
+html[data-fs-mode] .adamsmartsearchui-results-table.table-hover > tbody > tr:hover > td { background-color: var(--fs-hover); color: var(--fs-text); }
+html[data-fs-mode] .adamsmartsearchui-results-table a { color: var(--fs-link); }
+html[data-fs-mode] .adamsmartsearchui-results-table a:hover,
+html[data-fs-mode] .adamsmartsearchui-results-table a:focus { color: var(--fs-link-hover); }
+html[data-fs-mode] .adamsmartsearchui-results-table > thead > tr > th a,
+html[data-fs-mode] .adamsmartsearchui-results-table > thead > tr > th a:hover,
+html[data-fs-mode] .adamsmartsearchui-results-table > thead > tr > th a:focus { color: var(--fs-text-soft); }
+html[data-fs-mode] .adamsmartsearch-pager .pager li > a,
+html[data-fs-mode] .adamsmartsearch-pager .pager li > span { background-color: var(--fs-surface); border-color: var(--fs-border); color: var(--fs-text); }
+html[data-fs-mode] .adamsmartsearch-pager .pager li > a:hover,
+html[data-fs-mode] .adamsmartsearch-pager .pager li > a:focus { background-color: var(--fs-hover); color: var(--fs-text); }
+html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > a,
+html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > a:hover,
+html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > a:focus,
+html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > span { background-color: var(--fs-surface-alt); color: var(--fs-text-muted); }
