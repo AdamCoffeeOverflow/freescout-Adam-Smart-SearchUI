@@ -714,3 +714,18 @@ html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > span { background-c
 @media (max-width: 991px) {
   .form-nav-search .adamsmartsearchui-advanced-label { display: inline; }
 }
+
+/* Native forms have a flex input group and compact, separate action buttons. */
+html[data-fs-mode] .nav-search-form .input-group-btn { display: flex; gap: 4px; flex-shrink: 0; }
+html[data-fs-mode] .nav-search-form .input-group-btn:last-child > .btn.adamsmartsearchui-more {
+  color: var(--fs-link, #2268a5);
+  padding-inline: 7px;
+  margin-left: 0;
+}
+html[data-fs-mode] .nav-search-form .adamsmartsearchui-more .glyphicon { color: inherit; font-size: 12px; }
+body.dark-mode .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced,
+body.theme-dark .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced { background: var(--fs-surface-alt, #263645); }
+body.dark-mode .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-subj,
+body.theme-dark .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-subj,
+body.dark-mode .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-num,
+body.theme-dark .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-num { color: var(--fs-link, #8ec5ff); }
