@@ -1,0 +1,170 @@
+name: Prepare compatibility release draft
+on:
+  push:
+    branches: ['release-draft/2.8.5']
+    paths: ['.github/workflows/prepare-release-draft.yml']
+permissions:
+  contents: write
+concurrency:
+  group: draft-2.8.5
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: '2.8.5'
+      TAG: '2.8.5'
+      OLD_TAG: '2.8.4'
+      MODULE: 'AdamSmartSearchUI'
+      SOURCE_SHA: '3f3a188700a1568aa2ec6760c0d2bc4a53a3982f'
+      CHANGED: '["Public/js/module.js","Public/css/module.css","README.md","module.json","version.txt"]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '3f3a188700a1568aa2ec6760c0d2bc4a53a3982f'
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: freescout-help-desk/freescout
+          ref: e84ef40267075c8f76ebda80c023fd3f5a08d69d
+          path: core
+          persist-credentials: false
+      - name: Test native search menus in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir search
+          ln -s "$PWD/Public" search/Public
+          python3 - <<'PY'
+          import pathlib, subprocess, tempfile, json, re, os
+          root = pathlib.Path.cwd()
+          def asset(path, kind='css'):
+              uri=(root/path).as_uri()
+              return '<link rel="stylesheet" href="'+uri+'">' if kind=='css' else '<script src="'+uri+'"></script>'
+          core_css = ''.join(asset('core/public/css/'+f) for f in ['bootstrap.css','style.css','dark.css'])
+          pre = '''<script>
+          window.failures=[];
+          window.addEventListener('error',function(e){if(e.message)failures.push(e.message);});
+          function check(ok, message){if(!ok)failures.push(message);}
+          function finish(){document.body.setAttribute('data-qa',failures.length?'FAIL':'PASS');document.getElementById('qa-result').textContent=failures.join(' | ');}
+          function token(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
+          function cssColor(value){var el=document.createElement('span');el.style.color=value;document.body.appendChild(el);var v=getComputedStyle(el).color;el.remove();return v;}
+          </script>'''
+          def run(name, body, css='', scripts='', width=1280, mode='light'):
+              attr='' if mode=='legacy' else ' data-fs-mode="'+mode+'"'+(' class="dm"' if mode=='dark' else '')
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=pathlib.Path(tmp)/'fixture.html'
+                  p.write_text('<!doctype html><html'+attr+'><head><meta charset="utf-8">'+core_css+css+pre+'</head><body><pre id="qa-result"></pre>'+body+scripts+'</body></html>')
+                  cmd=['google-chrome','--headless','--no-sandbox','--disable-gpu','--allow-file-access-from-files','--disable-dev-shm-usage','--window-size='+str(width)+',900','--user-data-dir='+tmp+'/profile','--virtual-time-budget=2200','--dump-dom',p.as_uri()]
+                  out=subprocess.run(cmd,capture_output=True,text=True,timeout=45,check=True).stdout
+                  result=re.search(r'<pre id="qa-result">(.*?)</pre>',out,re.S)
+                  print(name, 'PASS' if 'data-qa="PASS"' in out else 'FAIL', (result.group(1) if result else out[-1200:]))
+                  if 'data-qa="PASS"' not in out:
+                      print(out[-2000:])
+                      raise RuntimeError(name+' failed')
+          config='<span hidden id="adamsmartsearchui-config" data-search-url="/smart-search" data-suggest-url="/suggest" data-user-id="1" data-show-inline="1" data-use-core="0" data-hide-core="1"></span>'
+          native='''<nav class="navbar navbar-default"><div class="container"><div class="navbar-collapse collapse in"><ul class="nav navbar-nav"><li>Mailbox</li></ul><ul class="nav navbar-nav navbar-right"><li class="nav-search hidden-xs hidden-sm"><form class="nav-search-form" method="get" target="_blank" action="/search"><i class="glyphicon glyphicon-search"></i><div class="input-group"><input type="search" name="q"><span class="input-group-btn"><button type="submit">Search</button></span></div></form><ul class="nav-search-menu"><li><a href="/search?assigned=1">My open conversations</a></li></ul></li><li class="dropdown open hidden-md hidden-lg"><a id="search-dt">Search</a><ul class="dropdown-menu"><li><form class="form-inline form-nav-search" action="/search"><div class="input-group"><input type="text" name="q"><span class="input-group-btn"><button type="submit">Search</button></span></div></form></li><li><a href="/search?f%5Bfollowing%5D=yes">Following</a></li><li><a href="/search?f%5Bassigned%5D=1">My open conversations</a></li><li><a id="unrelated" href="/other">Other module</a></li></ul></li></ul></div></div></nav>'''
+          mock='''<script>window.fetch=function(){return Promise.resolve({json:function(){return Promise.resolve({items:[{id:7,url:"/conversation/7",subject:"Fixture ticket"}]});}});};</script>'''
+          def search_case(mobile):
+              selector='.form-nav-search' if mobile else '.nav-search-form'
+              js='''<script>document.addEventListener('DOMContentLoaded',function(){
+                var desktop=document.querySelector('.nav-search-form'), mobile=document.querySelector('.form-nav-search');
+                check(desktop.getAttribute('action')==='/smart-search','desktop action');
+                check(mobile.getAttribute('action')==='/smart-search','mobile action');
+                check(desktop.target==='_blank','native target retained');
+                check(!document.getElementById('adamsmartsearchui-inline-li'),'duplicate search inserted');
+                check(!document.querySelector('.nav-search-menu'),'desktop quick links remain before suggestions');
+                check(!mobile.closest('ul').querySelector('a[href^="/search?"]'),'mobile quick links remain');
+                check(!!document.getElementById('unrelated'),'unrelated entry removed');
+                var form=document.querySelector(SELECTOR), input=form.querySelector('input');
+                input.focus();input.value='Fixture';input.dispatchEvent(new Event('input',{bubbles:true}));
+                setTimeout(function(){
+                  var visible=Array.from(document.querySelectorAll('.adamsmartsearchui-suggest')).filter(function(x){return x.style.display==='block';});
+                  check(visible.length===1,'expected one suggestion panel, got '+visible.length);
+                  check(visible.length && visible[0].querySelector('a[data-kind=conv]') && visible[0].querySelector('a[data-kind=conv]').getAttribute('href')==='/conversation/7','suggestion routing');
+                  check(!document.querySelector('.nav-search-menu'),'core menu returned during suggestions');
+                  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+                  check(!Array.from(document.querySelectorAll('.adamsmartsearchui-suggest')).some(function(x){return x.style.display==='block';}),'Escape did not close suggestions');
+                  check(!document.querySelector('.nav-search-menu'),'core menu returned after Escape');
+                  check(!mobile.closest('ul').querySelector('a[href^="/search?"]'),'mobile menu returned after Escape');
+                  finish();
+                },700);
+              });</script>'''.replace('SELECTOR',json.dumps(selector))
+              run('native search '+('mobile' if mobile else 'desktop'),native+config,asset('search/Public/css/module.css'),mock+asset('search/Public/js/module.js','js')+js,width=600 if mobile else 1280)
+          search_case(False)
+          search_case(True)
+          legacy='<nav class="navbar"><div class="navbar-collapse"><ul class="nav navbar-nav"></ul><ul class="nav navbar-nav navbar-right"><li class="web-notifications"></li></ul></div></nav>'
+          run('legacy search fallback',legacy+config,asset('search/Public/css/module.css'),mock+asset('search/Public/js/module.js','js')+'''<script>document.addEventListener('DOMContentLoaded',function(){check(document.querySelectorAll('#adamsmartsearchui-inline-li').length===1,'legacy form missing');finish();});</script>''',mode='legacy')
+          run('disabled integration retains native quick links',native+config.replace('data-show-inline="1"','data-show-inline="0"'),asset('search/Public/css/module.css'),asset('search/Public/js/module.js','js')+'''<script>document.addEventListener('DOMContentLoaded',function(){check(!!document.querySelector('.nav-search-menu'),'desktop links removed when disabled');check(!!document.querySelector('.form-nav-search').closest('ul').querySelector('a[href^="/search?"]'),'mobile links removed when disabled');check(document.querySelector('.nav-search-form').getAttribute('action')==='/search','native action changed when disabled');finish();});</script>''')
+          PY
+          rm search/Public
+          rmdir search
+      - name: Package the exact previous release file inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/release"
+          gh release download "$OLD_TAG" --pattern "$MODULE.zip" --dir "$RUNNER_TEMP/previous"
+          python3 - <<'PY'
+          import os, json, pathlib, zipfile, subprocess
+          module,version=(os.environ[k] for k in ('MODULE','VERSION'))
+          tmp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          old=tmp/'previous'/(module+'.zip')
+          target=tmp/'release'/(module+'.zip')
+          assert json.loads(pathlib.Path('module.json').read_text())['version']==version
+          assert pathlib.Path('version.txt').read_text().strip()==version
+          with zipfile.ZipFile(old) as z:
+              files=[i.filename for i in z.infolist() if not i.is_dir()]
+          assert files and len(files)==len(set(files))
+          assert all(p.startswith(module+'/') for p in files)
+          paths={p[len(module)+1:] for p in files}
+          changed=set(json.loads(os.environ['CHANGED']))
+          assert changed <= paths, 'Changed files missing from previous package: '+str(changed-paths)
+          forbidden={'.git','.github','.gitignore','.gitattributes','.env','__MACOSX','.DS_Store','scripts','tests','node_modules'}
+          for p in sorted(paths):
+              f=pathlib.PurePosixPath(p)
+              assert not f.is_absolute() and '..' not in f.parts and not (set(f.parts)&forbidden), 'Unexpected archive entry: '+p
+              assert pathlib.Path(p).is_file() and not pathlib.Path(p).is_symlink(), 'Missing source file: '+p
+              if p.endswith('.php') and not p.endswith('.blade.php') and not p.startswith('vendor/'):
+                  subprocess.run(['php','-l',p],check=True)
+          with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+              for p in sorted(paths):
+                  z.write(p,module+'/'+p)
+          with zipfile.ZipFile(target) as z:
+              assert z.testzip() is None
+              assert set(z.namelist())==set(files)
+          print('Previous release file inventory matched exactly:',len(files),'files')
+          
+          PY
+          cd "$RUNNER_TEMP/release"
+          sha256sum "$MODULE.zip"
+          sha256sum "$MODULE.zip" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Create draft release with verified package
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' | grep -Fx "$TAG"; then
+            echo 'Release already exists; refusing to replace it.' >&2
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/release"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          # 🔎 AdamSmartSearchUI 2.8.5
+          
+          Follow-up compatibility fix for the redesigned FreeScout navbar.
+          
+          ## ✨ What's Changed
+          
+          - Removes FreeScout's original search quick links from desktop and mobile when Smart Search is enabled.
+          - Keeps the native search fields, Smart Search suggestions, recent searches and advanced search behavior.
+          - Preserves the core search menu when Smart Search topbar integration is disabled.
+          
+          No database migration or FreeScout core modification is required.
+          
+          Isolated browser fixtures passed. Live FreeScout verification remains outstanding.
+          NOTES
+          gh release create "$TAG" "$MODULE.zip" SHA256SUMS --draft --target "$SOURCE_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release view "$TAG" --json url,isDraft,assets --jq '{url,isDraft,assets:[.assets[].name]}'
