@@ -45,7 +45,6 @@
         inlinePlaceholder: getCfgAttr('data-i18n-inline-placeholder', 'Search...'),
         focusSearch: getCfgAttr('data-i18n-focus-search', 'Focus search'),
         openSmartSearch: getCfgAttr('data-i18n-open-smart-search', 'Open Smart Search'),
-        advanced: getCfgAttr('data-i18n-advanced', 'Advanced'),
         advancedSearch: getCfgAttr('data-i18n-advanced-search', 'Advanced Search'),
         advancedHint: getCfgAttr('data-i18n-advanced-hint', 'Search with filters and more options'),
         suggestions: getCfgAttr('data-i18n-suggestions', 'Suggestions'),
@@ -416,31 +415,6 @@
         return smartUrl + (smartUrl.indexOf('?') >= 0 ? '&' : '?') + 'advanced=1' + (q ? '&q=' + encodeURIComponent(q) : '');
       }
 
-      function addAdvancedButton(formEl) {
-        if (!formEl || !smartUrl || formEl.querySelector('.adamsmartsearchui-more')) return;
-        var group = formEl.querySelector('.input-group-btn');
-        if (!group) return;
-        var button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn btn-default adamsmartsearchui-more';
-        decorateAdvancedButton(button);
-        group.appendChild(button);
-      }
-
-      function decorateAdvancedButton(button) {
-        button.setAttribute('aria-label', I18N.advancedSearch);
-        button.setAttribute('title', I18N.advancedSearch);
-        clearNode(button);
-        var icon = document.createElement('i');
-        icon.className = 'glyphicon glyphicon-filter';
-        icon.setAttribute('aria-hidden', 'true');
-        button.appendChild(icon);
-        var label = document.createElement('span');
-        label.className = 'adamsmartsearchui-advanced-label';
-        label.textContent = I18N.advanced;
-        button.appendChild(label);
-      }
-
       var nativeSearchForm = document.querySelector('form.nav-search-form');
 
       function ensureInlineTopbarSearch() {
@@ -506,7 +480,11 @@
 
             moreButton.className = 'btn btn-default adamsmartsearchui-more';
             moreButton.type = 'button';
-            decorateAdvancedButton(moreButton);
+            moreButton.setAttribute('aria-label', I18N.openSmartSearch);
+            moreButton.setAttribute('title', I18N.openSmartSearch);
+            var moreIcon = document.createElement('i');
+            moreIcon.className = 'glyphicon glyphicon-option-vertical';
+            moreButton.appendChild(moreIcon);
 
             hiddenSubmit.type = 'submit';
             hiddenSubmit.className = 'hidden';
@@ -568,7 +546,6 @@
             var inputEl = formEl && formEl.querySelector('input[name="q"]');
             if (!formEl || formEl.getAttribute('data-smart-search-bound') === '1') return;
             formEl.setAttribute('data-smart-search-bound', '1');
-            addAdvancedButton(formEl);
             var moreBtn = formEl.querySelector('button.adamsmartsearchui-more');
             if (formEl && inputEl) {
               // "More" always opens the Smart Search page (dumb-proof escape hatch).
