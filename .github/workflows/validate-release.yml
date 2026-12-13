@@ -1,0 +1,53 @@
+name: Validate and publish module
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: [version.txt]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP syntax
+        run: find . -type f -name '*.php' ! -name '*.blade.php' -print0 | xargs -0 -n1 php -l
+      - name: JavaScript and shortcut checks
+        run: |
+          node --check Public/js/module.js
+          node tests/advanced-search.js
+      - name: Version and archive
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < version.txt)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(jq -r .version module.json)" = "$version"
+          git archive --format=zip --prefix=AdamSmartSearchUI/ --output=AdamSmartSearchUI.zip HEAD -- Config Console Database Http Providers Public Resources Routes LICENSE README.md SECURITY.md module.json start.php version.txt
+          unzip -t AdamSmartSearchUI.zip
+  publish:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: smart-search-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package and publish with UpdateGuard checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < version.txt)"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 0
+          fi
+          git archive --format=zip --prefix=AdamSmartSearchUI/ --output=AdamSmartSearchUI.zip HEAD -- Config Console Database Http Providers Public Resources Routes LICENSE README.md SECURITY.md module.json start.php version.txt
+          unzip -t AdamSmartSearchUI.zip
+          sha256sum AdamSmartSearchUI.zip > SHA256SUMS
+          gh release create "$version" AdamSmartSearchUI.zip SHA256SUMS --target "$GITHUB_SHA" --title "Adam Smart Search UI $version" --generate-notes
