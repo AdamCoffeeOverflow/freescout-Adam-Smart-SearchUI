@@ -628,7 +628,6 @@
                 if (!inputEl.getClientRects().length || document.activeElement !== inputEl) return;
                 positionDd();
                 dd.style.display = 'block';
-                if (nativeSearchForm === formEl) li.classList.add('adamsmartsearchui-native-suggest-open');
               }
 
               // Magnifier follows the same native GET submit path as Enter.
@@ -650,7 +649,6 @@
 
               function hideDd() {
                 dd.style.display = 'none';
-                li.classList.remove('adamsmartsearchui-native-suggest-open');
                 clearNode(dd);
                 activeIndex = -1;
                 lastItems = [];
@@ -1131,14 +1129,37 @@
       // Core magnifier dropdown form
       var form = document.querySelector('form.form-nav-search');
       if (nativeSearchForm && smartUrl && showInline) {
-        // Keep native markup, target, accessible labels and quick links intact.
+        // Keep the native forms, but remove core quick links when Smart Search owns them.
         nativeSearchForm.setAttribute('action', smartUrl);
         var nativeLi = nativeSearchForm.closest('li.nav-search');
-        if (nativeLi) bindTopbarSearch(nativeLi, nativeSearchForm, function () {}, function () { return false; });
+        if (nativeLi) {
+          var coreMenu = nativeLi.querySelector('.nav-search-menu');
+          if (coreMenu && coreMenu.parentNode === nativeLi) {
+            nativeLi.removeChild(coreMenu);
+          }
+          bindTopbarSearch(nativeLi, nativeSearchForm, function () {}, function () { return false; });
+        }
         if (form) {
+          var coreAction = form.getAttribute('action');
           form.setAttribute('action', smartUrl);
           var mobileLi = form.closest('li');
-          if (mobileLi) bindTopbarSearch(mobileLi, form, function () {}, function () { return true; });
+          if (mobileLi) {
+            // Core renders its quick links as siblings of the form's <li>.
+            // Do not remove the native mobile form or unrelated menu entries.
+            var mobileMenu = mobileLi.parentNode;
+            if (coreAction && mobileMenu && mobileMenu.classList.contains('dropdown-menu')) {
+              var items = mobileMenu.children;
+              for (var i = items.length - 1; i >= 0; i--) {
+                var item = items[i];
+                var link = item.querySelector('a[href]');
+                if (item !== mobileLi && link &&
+                    link.getAttribute('href').indexOf(coreAction + '?') === 0) {
+                  mobileMenu.removeChild(item);
+                }
+              }
+            }
+            bindTopbarSearch(mobileLi, form, function () {}, function () { return true; });
+          }
         }
       } else if (form && !nativeSearchForm) {
         if (hideCore) {

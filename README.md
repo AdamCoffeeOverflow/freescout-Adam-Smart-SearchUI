@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Version 2.8.4</strong> ·
+  <strong>Version 2.8.5</strong> ·
   <a href="https://adamcoffeeoverflow.com">AdamCoffeeOverflow</a> ·
   AGPL-3.0
 </p>
@@ -70,7 +70,7 @@ Version 2.8.2 is the FreeScout 1.8.233 compatibility and source-reverification r
 
 ## Compatibility
 
-- FreeScout 1.8.255 native search and appearance integration: uses the core desktop and mobile search forms while retaining Smart Search routing, suggestions and recent searches. The legacy navbar fallback remains available on earlier layouts. Source checked; live FreeScout verification pending.
+- FreeScout 1.8.255 native search and appearance integration: uses the core desktop and mobile search forms while retaining Smart Search routing, suggestions and recent searches. Core quick links are removed only when Smart Search takes over the native forms. The legacy navbar fallback remains available on earlier layouts. Source checked; live FreeScout verification pending.
 
 - FreeScout 1.8.233 target baseline (`9492779dfc83fde23073f7faa7d0d44700581f15`)
 - PHP 7.1-compatible syntax
