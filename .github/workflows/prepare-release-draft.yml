@@ -1,0 +1,95 @@
+name: Prepare compatibility release draft
+on:
+  push:
+    branches: ['release-draft/2.8.4']
+    paths: ['.github/workflows/prepare-release-draft.yml']
+permissions:
+  contents: write
+concurrency:
+  group: draft-2.8.4
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: '2.8.4'
+      TAG: '2.8.4'
+      OLD_TAG: '2.8.3'
+      MODULE: 'AdamSmartSearchUI'
+      SOURCE_SHA: 'b92c8b601baade037b179c200412ee88db665157'
+      CHANGED: '["Public/js/module.js","Public/css/module.css","README.md","module.json","version.txt"]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'b92c8b601baade037b179c200412ee88db665157'
+          persist-credentials: false
+      - name: Package the exact previous release file inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/previous" "$RUNNER_TEMP/release"
+          gh release download "$OLD_TAG" --pattern "$MODULE.zip" --dir "$RUNNER_TEMP/previous"
+          python3 - <<'PY'
+          import os, json, pathlib, zipfile, subprocess
+          module,version=(os.environ[k] for k in ('MODULE','VERSION'))
+          tmp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          old=tmp/'previous'/(module+'.zip')
+          target=tmp/'release'/(module+'.zip')
+          assert json.loads(pathlib.Path('module.json').read_text())['version']==version
+          assert pathlib.Path('version.txt').read_text().strip()==version
+          with zipfile.ZipFile(old) as z:
+              files=[i.filename for i in z.infolist() if not i.is_dir()]
+          assert files and len(files)==len(set(files))
+          assert all(p.startswith(module+'/') for p in files)
+          paths={p[len(module)+1:] for p in files}
+          changed=set(json.loads(os.environ['CHANGED']))
+          assert changed <= paths, 'Changed files missing from previous package: '+str(changed-paths)
+          forbidden={'.git','.github','.gitignore','.gitattributes','.env','__MACOSX','.DS_Store','scripts','tests','node_modules'}
+          for p in sorted(paths):
+              f=pathlib.PurePosixPath(p)
+              assert not f.is_absolute() and '..' not in f.parts and not (set(f.parts)&forbidden), 'Unexpected archive entry: '+p
+              assert pathlib.Path(p).is_file() and not pathlib.Path(p).is_symlink(), 'Missing source file: '+p
+              if p.endswith('.php') and not p.endswith('.blade.php') and not p.startswith('vendor/'):
+                  subprocess.run(['php','-l',p],check=True)
+          with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
+              for p in sorted(paths):
+                  z.write(p,module+'/'+p)
+          with zipfile.ZipFile(target) as z:
+              assert z.testzip() is None
+              assert set(z.namelist())==set(files)
+          print('Previous release file inventory matched exactly:',len(files),'files')
+          
+          PY
+          cd "$RUNNER_TEMP/release"
+          sha256sum "$MODULE.zip"
+          sha256sum "$MODULE.zip" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Create draft release with verified package
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' | grep -Fx "$TAG"; then
+            echo 'Release already exists; refusing to replace it.' >&2
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/release"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          # 🔎 AdamSmartSearchUI 2.8.4
+          
+          Compatibility update for the redesigned FreeScout 1.8.255 interface.
+          
+          ## ✨ What's Changed
+          
+          - Uses the native FreeScout desktop and mobile search fields instead of adding a second search bar.
+          - Retains Smart Search suggestions, recent searches, exact-ticket navigation, advanced search and bulk actions.
+          - Matches the new light/dark appearance for results, toolbar, dropdown and pagination.
+          - Preserves the legacy navbar fallback for older layouts.
+          
+          No new database migration or FreeScout core modification is required.
+          
+          Target-install regression testing remains to be completed.
+          NOTES
+          gh release create "$TAG" "$MODULE.zip" SHA256SUMS --draft --target "$SOURCE_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release view "$TAG" --json url,isDraft,assets --jq '{url,isDraft,assets:[.assets[].name]}'
