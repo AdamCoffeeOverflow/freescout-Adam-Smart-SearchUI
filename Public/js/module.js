@@ -45,7 +45,6 @@
         inlinePlaceholder: getCfgAttr('data-i18n-inline-placeholder', 'Search...'),
         focusSearch: getCfgAttr('data-i18n-focus-search', 'Focus search'),
         openSmartSearch: getCfgAttr('data-i18n-open-smart-search', 'Open Smart Search'),
-        advanced: getCfgAttr('data-i18n-advanced', 'Advanced'),
         advancedSearch: getCfgAttr('data-i18n-advanced-search', 'Advanced Search'),
         advancedHint: getCfgAttr('data-i18n-advanced-hint', 'Search with filters and more options'),
         suggestions: getCfgAttr('data-i18n-suggestions', 'Suggestions'),
@@ -71,6 +70,22 @@
             return;
           }
 
+          var fieldRequest = null;
+          var contentToggle = form.querySelector('input[name="search_content"]');
+          var folderSelect = form.querySelector('select[name="folder_id"]');
+          var assigneeSelect = form.querySelector('select[name="assignee_id"]');
+          var contentHelp = form.querySelector('#smart-content-help');
+
+          function syncContentOption() {
+            if (!contentToggle || !contentHelp) return;
+            var available = contentToggle.getAttribute('data-content-available') === '1';
+            var customField = fieldSelect.value && fieldSelect.value !== '0';
+            contentToggle.disabled = !available || !!customField;
+            if (contentToggle.disabled) contentToggle.checked = false;
+            var message = customField ? 'data-help-field' : (available ? 'data-help-available' : 'data-help-unavailable');
+            contentHelp.textContent = contentToggle.getAttribute(message) || '';
+          }
+
           function setFieldOptions(fields, selectedId) {
             var i;
             while (fieldSelect.firstChild) {
@@ -84,6 +99,7 @@
 
             if (!fields || !fields.length) {
               fieldSelect.value = '0';
+              syncContentOption();
               return;
             }
 
@@ -100,6 +116,7 @@
             if (!fieldSelect.value) {
               fieldSelect.value = '0';
             }
+            syncContentOption();
           }
 
           function setLoadingState() {
@@ -113,16 +130,21 @@
           }
 
           function fetchFields() {
-            var selectedBefore = fieldSelect.value || '0';
+            var selectedBefore = '0';
             var mailboxId = mailboxSelect.value || '0';
+            if (folderSelect) folderSelect.value = '0';
+            if (assigneeSelect) assigneeSelect.value = '0';
+            if (fieldRequest) { fieldRequest.abort(); }
             var xhr = new XMLHttpRequest();
+            fieldRequest = xhr;
             xhr.open('GET', fieldsUrl + '?mailbox_id=' + encodeURIComponent(mailboxId), true);
             xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
           xhr.setRequestHeader('Cache-Control', 'no-cache');
             setLoadingState();
+            syncContentOption();
             xhr.onreadystatechange = function () {
               var payload, fields;
-              if (xhr.readyState !== 4) {
+              if (xhr.readyState !== 4 || fieldRequest !== xhr || mailboxSelect.value !== mailboxId) {
                 return;
               }
               if (xhr.status < 200 || xhr.status >= 300) {
@@ -141,6 +163,8 @@
           }
 
           mailboxSelect.addEventListener('change', fetchFields);
+          fieldSelect.addEventListener('change', syncContentOption);
+          syncContentOption();
         } catch (e) {
           // Never break the Smart Search page.
         }
@@ -416,31 +440,6 @@
         return smartUrl + (smartUrl.indexOf('?') >= 0 ? '&' : '?') + 'advanced=1' + (q ? '&q=' + encodeURIComponent(q) : '');
       }
 
-      function addAdvancedButton(formEl) {
-        if (!formEl || !smartUrl || formEl.querySelector('.adamsmartsearchui-more')) return;
-        var group = formEl.querySelector('.input-group-btn');
-        if (!group) return;
-        var button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn btn-default adamsmartsearchui-more';
-        decorateAdvancedButton(button);
-        group.appendChild(button);
-      }
-
-      function decorateAdvancedButton(button) {
-        button.setAttribute('aria-label', I18N.advancedSearch);
-        button.setAttribute('title', I18N.advancedSearch);
-        clearNode(button);
-        var icon = document.createElement('i');
-        icon.className = 'glyphicon glyphicon-filter';
-        icon.setAttribute('aria-hidden', 'true');
-        button.appendChild(icon);
-        var label = document.createElement('span');
-        label.className = 'adamsmartsearchui-advanced-label';
-        label.textContent = I18N.advanced;
-        button.appendChild(label);
-      }
-
       var nativeSearchForm = document.querySelector('form.nav-search-form');
 
       function ensureInlineTopbarSearch() {
@@ -506,7 +505,11 @@
 
             moreButton.className = 'btn btn-default adamsmartsearchui-more';
             moreButton.type = 'button';
-            decorateAdvancedButton(moreButton);
+            moreButton.setAttribute('aria-label', I18N.openSmartSearch);
+            moreButton.setAttribute('title', I18N.openSmartSearch);
+            var moreIcon = document.createElement('i');
+            moreIcon.className = 'glyphicon glyphicon-option-vertical';
+            moreButton.appendChild(moreIcon);
 
             hiddenSubmit.type = 'submit';
             hiddenSubmit.className = 'hidden';
@@ -568,7 +571,6 @@
             var inputEl = formEl && formEl.querySelector('input[name="q"]');
             if (!formEl || formEl.getAttribute('data-smart-search-bound') === '1') return;
             formEl.setAttribute('data-smart-search-bound', '1');
-            addAdvancedButton(formEl);
             var moreBtn = formEl.querySelector('button.adamsmartsearchui-more');
             if (formEl && inputEl) {
               // "More" always opens the Smart Search page (dumb-proof escape hatch).

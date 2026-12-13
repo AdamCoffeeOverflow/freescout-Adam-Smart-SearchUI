@@ -686,46 +686,70 @@ html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > a:hover,
 html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > a:focus,
 html[data-fs-mode] .adamsmartsearch-pager .pager .disabled > span { background-color: var(--fs-surface-alt); color: var(--fs-text-muted); }
 
-/* Explicit Advanced Search affordance, using native appearance tokens. */
-.nav-search-form .input-group-btn > .adamsmartsearchui-more,
-.form-nav-search .input-group-btn > .adamsmartsearchui-more,
-.adamsmartsearchui-inline .input-group-btn > .adamsmartsearchui-more {
-  color: #2268a5; color: var(--fs-link, #2268a5);
-  background: #edf5fd; background: var(--fs-surface-alt, #edf5fd);
-  border-color: var(--fs-border, #c5d7e6);
-  padding-inline: 9px; white-space: nowrap;
-}
-.adamsmartsearchui-more .glyphicon { font-size: 12px; }
-.adamsmartsearchui-advanced-label { margin-inline-start: 5px; font-weight: 600; }
-.nav-search-form .adamsmartsearchui-more:hover,
-.form-nav-search .adamsmartsearchui-more:hover,
-.adamsmartsearchui-inline .adamsmartsearchui-more:hover { background: var(--fs-hover, #daeafb); color: var(--fs-link-hover, #174e7d); }
-.adamsmartsearchui-more:focus-visible { outline: 2px solid var(--fs-accent, #267bd5) !important; outline-offset: -2px; }
+/* Advanced Search shortcut in the suggestions dropdown only. */
 .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced { background: var(--fs-surface-alt, #edf5fd); }
 .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-subj,
 .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-num { color: var(--fs-link, #2268a5); font-weight: 600; }
 .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced:hover,
 .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced.active { background: var(--fs-hover, #daeafb); }
 .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-row2 { display: block; white-space: normal; }
-@media (min-width: 992px) and (max-width: 1399px) {
-  .nav-search-form .adamsmartsearchui-advanced-label,
-  .adamsmartsearchui-inline .adamsmartsearchui-advanced-label { display: none; }
-}
-@media (max-width: 991px) {
-  .form-nav-search .adamsmartsearchui-advanced-label { display: inline; }
-}
-
-/* Native forms have a flex input group and compact, separate action buttons. */
-html[data-fs-mode] .nav-search-form .input-group-btn { display: flex; gap: 4px; flex-shrink: 0; }
-html[data-fs-mode] .nav-search-form .input-group-btn:last-child > .btn.adamsmartsearchui-more {
-  color: var(--fs-link, #2268a5);
-  padding-inline: 7px;
-  margin-left: 0;
-}
-html[data-fs-mode] .nav-search-form .adamsmartsearchui-more .glyphicon { color: inherit; font-size: 12px; }
 body.dark-mode .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced,
 body.theme-dark .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced { background: var(--fs-surface-alt, #263645); }
 body.dark-mode .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-subj,
 body.theme-dark .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-subj,
 body.dark-mode .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-num,
 body.theme-dark .adamsmartsearchui-suggest .adamsmartsearchui-suggest-advanced .adamsmartsearchui-suggest-num { color: var(--fs-link, #8ec5ff); }
+
+/* Advanced workspace only — no navbar layout changes. */
+.adamsmartsearchui-page { width: 100%; max-width: 1320px; padding-inline: 24px; }
+.adamsmartsearchui-page .smart-workspace-header { margin: 24px 0 18px; }
+.adamsmartsearchui-page .smart-workspace-header .page-heading { margin: 0 0 6px; font-size: 25px; font-weight: 600; }
+.adamsmartsearchui-page .smart-workspace-header p { margin: 0; color: var(--fs-text-muted, #687582); }
+.adamsmartsearchui-page .smart-workspace-header .glyphicon { color: var(--fs-link, #2676be); margin-inline-end: 5px; font-size: 20px; }
+.adamsmartsearchui-page .smart-search-panel { border-radius: var(--fs-radius-lg, 10px); border-color: var(--fs-border, #dce2e8); background: var(--fs-surface, #fff); box-shadow: var(--fs-shadow-sm, none); margin-bottom: 16px; }
+.adamsmartsearchui-page .smart-search-panel .panel-body { padding: 20px; }
+.adamsmartsearchui-page .adamsmartsearch-form label { font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.adamsmartsearchui-page .smart-query-row { display: flex; align-items: stretch; gap: 8px; }
+.adamsmartsearchui-page .smart-query-row input { flex: 1; min-width: 0; height: 40px; }
+.adamsmartsearchui-page .smart-query-row .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.adamsmartsearchui-page .smart-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.adamsmartsearchui-page .smart-filter { min-width: 0; }
+.adamsmartsearchui-page .smart-filter label { display: block; }
+.adamsmartsearchui-page .smart-filter select { width: 100%; }
+.adamsmartsearchui-page .smart-more-filters { margin-top: 18px; border-top: 1px solid var(--fs-border, #dce2e8); padding-top: 13px; }
+.adamsmartsearchui-page .smart-more-filters summary { cursor: pointer; font-weight: 600; color: var(--fs-link, #2676be); }
+.adamsmartsearchui-page .smart-filter-count { display: inline-block; margin-inline-start: 5px; border-radius: 10px; padding: 1px 7px; background: var(--fs-surface-alt, #edf5fd); color: var(--fs-text, #334155); }
+.adamsmartsearchui-page .smart-extra-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+.adamsmartsearchui-page .smart-content-option { margin-top: 14px; }
+.adamsmartsearchui-page .smart-content-option .help-block { margin-bottom: 0; }
+.adamsmartsearchui-page .smart-filter-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--fs-border, #dce2e8); }
+.adamsmartsearchui-page .smart-active-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0 0 18px; font-size: 12px; }
+.adamsmartsearchui-page .smart-filter-chip { max-width: 100%; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 7px; color: var(--fs-link, #246aa8); background: var(--fs-surface-alt, #edf5fd); border: 1px solid var(--fs-border, #dce2e8); }
+.adamsmartsearchui-page .smart-filter-chip:hover { text-decoration: none; background: var(--fs-hover, #dceaf8); }
+.adamsmartsearchui-page .smart-clear-filters { margin-inline-start: 4px; }
+.adamsmartsearchui-page .smart-results-heading { display: flex; flex-wrap: wrap; gap: 7px; align-items: baseline; margin: 22px 0 12px; }
+.adamsmartsearchui-page .smart-page-number { margin-inline-start: auto; color: var(--fs-text-muted, #687582); font-variant-numeric: tabular-nums; }
+.adamsmartsearchui-page .smart-empty-state { padding: 34px 20px; text-align: center; border: 1px dashed var(--fs-border, #dce2e8); background: var(--fs-surface, #fff); border-radius: var(--fs-radius-lg, 10px); margin-bottom: 18px; }
+.adamsmartsearchui-page .smart-empty-state .glyphicon { display: block; font-size: 24px; color: var(--fs-text-muted, #687582); margin-bottom: 12px; }
+.adamsmartsearchui-page .smart-empty-state strong { display: block; font-size: 16px; }
+.adamsmartsearchui-page .smart-empty-state p { margin: 8px 0 16px; color: var(--fs-text-muted, #687582); }
+.adamsmartsearchui-page .adamsmartsearchui-results-wrap { border: 1px solid var(--fs-border, #dce2e8); border-radius: var(--fs-radius, 8px); }
+.adamsmartsearchui-page .adamsmartsearchui-results-table { margin: 0; }
+.adamsmartsearchui-page .adamsmartsearchui-results-table td { vertical-align: middle; padding: 12px 10px; }
+.adamsmartsearchui-page .smart-mailbox-col { max-width: 180px; overflow-wrap: anywhere; }
+.adamsmartsearchui-page a:focus-visible, .adamsmartsearchui-page summary:focus-visible, .adamsmartsearchui-page button:focus-visible { outline: 2px solid var(--fs-accent, #2676be); outline-offset: 2px; }
+.dm .adamsmartsearchui-page .smart-search-panel, .dm .adamsmartsearchui-page .smart-empty-state,
+body.dark-mode .adamsmartsearchui-page .smart-search-panel, body.dark-mode .adamsmartsearchui-page .smart-empty-state,
+body.theme-dark .adamsmartsearchui-page .smart-search-panel, body.theme-dark .adamsmartsearchui-page .smart-empty-state { background: var(--fs-surface, #212121); border-color: var(--fs-border, #444); }
+@media (max-width: 991px) {
+  .adamsmartsearchui-page .smart-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575px) {
+  .adamsmartsearchui-page { padding-inline: 12px; }
+  .adamsmartsearchui-page .smart-search-panel .panel-body { padding: 14px; }
+  .adamsmartsearchui-page .smart-query-row { flex-wrap: wrap; }
+  .adamsmartsearchui-page .smart-query-row input { flex-basis: 100%; }
+  .adamsmartsearchui-page .smart-query-row .btn { flex: 1; }
+  .adamsmartsearchui-page .smart-filter-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .adamsmartsearchui-page .smart-filter-footer { flex-wrap: wrap; }
+}

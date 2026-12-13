@@ -4,80 +4,102 @@
 
 @section('content')
 <div class="container adamsmartsearchui-page">
-    <h2 class="page-heading">{{ __('adamsmartsearchui::messages.heading') }}</h2>
+    <header class="smart-workspace-header">
+        <h2 class="page-heading"><i class="glyphicon glyphicon-search" aria-hidden="true"></i> {{ __('adamsmartsearchui::messages.advanced_search') }}</h2>
+        <p>{{ __('adamsmartsearchui::messages.workspace_intro') }}</p>
+    </header>
 
     @if ($error)
-        <div class="alert alert-danger">{{ $error }}</div>
+        <div class="alert alert-danger" role="alert">{{ $error }}</div>
     @endif
 
-    <div class="panel panel-default">
-        <div class="panel-body">
-            <form method="GET" action="{{ route('adamsmartsearchui.search') }}" class="form-horizontal adamsmartsearch-form">
-                <input type="hidden" name="advanced" value="1">
-                <div class="form-group">
-                    <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.query') }}</label>
-                    <div class="col-sm-10">
-                        <input
-                            type="search"
-                            class="form-control"
-                            name="q"
-                            value="{{ $q }}"
-                            placeholder="{{ __('adamsmartsearchui::messages.query_placeholder') }}"
-                            autocomplete="off"
-                            autofocus
-                        >
-                        <p class="help-block">{{ __('adamsmartsearchui::messages.query_tip') }}</p>
-                    </div>
-                </div>
+    @php
+        $filterCount = (int)($mailboxId !== 0) + (int)($status !== -1) + (int)($assigneeId !== 0) + (int)($folderId !== 0) + (int)($fieldId !== 0) + (int)!empty($searchContent) + (int)(($sort ?? 'updated_desc') !== 'updated_desc');
+        $extraCount = (int)($folderId !== 0) + (int)($fieldId !== 0) + (int)!empty($searchContent);
+        $mailboxNames = [];
+        foreach (($mailboxes ?? collect()) as $mb) {
+            $mailboxNames[(int)$mb->id] = $mb->name;
+        }
+        $folderNames = [];
+        foreach (($folders ?? []) as $f) {
+            $folderNames[(int)$f['id']] = $f['name'];
+        }
+        $assigneeNames = [];
+        foreach (($assignees ?? []) as $assignee) {
+            $assigneeNames[(int)$assignee['id']] = $assignee['name'];
+        }
+        $sortKeys = ['updated_desc' => 'updated_newest', 'updated_asc' => 'updated_oldest', 'id_desc' => 'ticket_highest', 'id_asc' => 'ticket_lowest'];
+        $currentParams = ['advanced' => 1, 'q' => $q, 'mailbox_id' => $mailboxId, 'status' => $status, 'assignee_id' => $assigneeId, 'folder_id' => $folderId, 'field_id' => $fieldId, 'sort' => $sort, 'search_content' => !empty($searchContent) ? 1 : 0];
+        $activeFilters = [];
+        if ($mailboxId) $activeFilters['mailbox_id'] = [__('adamsmartsearchui::messages.mailbox'), $mailboxNames[$mailboxId] ?? '', 0];
+        if ($status !== -1) $activeFilters['status'] = [__('adamsmartsearchui::messages.status'), $statusOptions[$status] ?? '', -1];
+        if ($assigneeId) $activeFilters['assignee_id'] = [__('adamsmartsearchui::messages.assignee'), $assigneeId === -1 ? __('adamsmartsearchui::messages.unassigned') : ($assigneeNames[$assigneeId] ?? ''), 0];
+        if ($folderId) $activeFilters['folder_id'] = [__('adamsmartsearchui::messages.folder'), $folderNames[$folderId] ?? '', 0];
+        if ($fieldId) $activeFilters['field_id'] = [__('adamsmartsearchui::messages.field'), $selectedField['name'] ?? '', 0];
+        if (!empty($searchContent)) $activeFilters['search_content'] = [__('adamsmartsearchui::messages.search_message_content'), '', 0];
+        if (($sort ?? 'updated_desc') !== 'updated_desc') $activeFilters['sort'] = [__('adamsmartsearchui::messages.sort'), __('adamsmartsearchui::messages.'.($sortKeys[$sort] ?? 'updated_newest')), 'updated_desc'];
+    @endphp
 
-                <div class="form-group">
-                    <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.mailbox') }}</label>
-                    <div class="col-sm-4">
-                        <select class="form-control" name="mailbox_id">
+    <section class="panel panel-default smart-search-panel" aria-label="{{ __('adamsmartsearchui::messages.search_filters') }}">
+        <div class="panel-body">
+            <form method="GET" action="{{ route('adamsmartsearchui.search') }}" class="adamsmartsearch-form">
+                <input type="hidden" name="advanced" value="1">
+                <label for="smart-query">{{ __('adamsmartsearchui::messages.query') }}</label>
+                <div class="smart-query-row">
+                    <input type="search" id="smart-query" class="form-control" name="q" value="{{ $q }}"
+                        placeholder="{{ __('adamsmartsearchui::messages.query_placeholder') }}" autocomplete="off"
+                        aria-describedby="smart-query-tip" @if(!$q && !$filterCount) autofocus @endif>
+                    <button type="submit" class="btn btn-primary"><i class="glyphicon glyphicon-search" aria-hidden="true"></i> {{ __('adamsmartsearchui::messages.search') }}</button>
+                    <a class="btn btn-default" href="{{ route('adamsmartsearchui.search', ['advanced' => 1]) }}">{{ __('adamsmartsearchui::messages.reset_filters') }}</a>
+                </div>
+                <p class="help-block" id="smart-query-tip">{{ __('adamsmartsearchui::messages.query_tip') }}</p>
+
+                <div class="smart-filter-grid">
+                    <div class="smart-filter">
+                        <label for="smart-mailbox_id">{{ __('adamsmartsearchui::messages.mailbox') }}</label>
+                        <select class="form-control" id="smart-mailbox_id" name="mailbox_id">
                             <option value="0">{{ __('adamsmartsearchui::messages.all_accessible_mailboxes') }}</option>
                             @foreach (($mailboxes ?? collect()) as $mb)
                                 <option value="{{ $mb->id }}" @if((int)$mailboxId === (int)$mb->id) selected @endif>{{ $mb->name }}</option>
                             @endforeach
                         </select>
                     </div>
-
-                    <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.field') }}</label>
-                    <div class="col-sm-4">
-                        <select class="form-control" name="field_id">
-                            <option value="0">{{ __('adamsmartsearchui::messages.any_custom_field') }}</option>
-                            @foreach ($fields as $f)
-                                <option value="{{ $f['id'] }}" @if((int)$fieldId === (int)$f['id']) selected @endif>{{ $f['name'] }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.sort') }}</label>
-                    <div class="col-sm-4">
-                        <select class="form-control" name="sort">
-                            <option value="updated_desc" @if(($sort ?? 'updated_desc') === 'updated_desc') selected @endif>{{ __('adamsmartsearchui::messages.updated_newest') }}</option>
-                            <option value="updated_asc" @if(($sort ?? 'updated_desc') === 'updated_asc') selected @endif>{{ __('adamsmartsearchui::messages.updated_oldest') }}</option>
-                            <option value="id_desc" @if(($sort ?? 'updated_desc') === 'id_desc') selected @endif>{{ __('adamsmartsearchui::messages.ticket_highest') }}</option>
-                            <option value="id_asc" @if(($sort ?? 'updated_desc') === 'id_asc') selected @endif>{{ __('adamsmartsearchui::messages.ticket_lowest') }}</option>
-                        </select>
-                    </div>
-
-                    <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.status') }}</label>
-                    <div class="col-sm-4">
-                        <select class="form-control" name="status">
+                    <div class="smart-filter">
+                        <label for="smart-status">{{ __('adamsmartsearchui::messages.status') }}</label>
+                        <select class="form-control" id="smart-status" name="status">
                             <option value="-1" @if((int)($status ?? -1) === -1) selected @endif>{{ __('adamsmartsearchui::messages.any_status') }}</option>
                             @foreach (($statusOptions ?? []) as $code => $label)
                                 <option value="{{ $code }}" @if((int)($status ?? -1) === (int)$code) selected @endif>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
+                    <div class="smart-filter">
+                        <label for="smart-assignee_id">{{ __('adamsmartsearchui::messages.assignee') }}</label>
+                        <select class="form-control" id="smart-assignee_id" name="assignee_id">
+                            <option value="0" @if((int)($assigneeId ?? 0) === 0) selected @endif>{{ __('adamsmartsearchui::messages.any_assignee') }}</option>
+                            <option value="-1" @if((int)($assigneeId ?? 0) === -1) selected @endif>{{ __('adamsmartsearchui::messages.unassigned') }}</option>
+                            @foreach (($assignees ?? []) as $assignee)
+                                <option value="{{ $assignee['id'] }}" @if((int)($assigneeId ?? 0) === (int)$assignee['id']) selected @endif>{{ $assignee['name'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="smart-filter">
+                        <label for="smart-sort">{{ __('adamsmartsearchui::messages.sort') }}</label>
+                        <select class="form-control" id="smart-sort" name="sort">
+                            <option value="updated_desc" @if(($sort ?? 'updated_desc') === 'updated_desc') selected @endif>{{ __('adamsmartsearchui::messages.updated_newest') }}</option>
+                            <option value="updated_asc" @if(($sort ?? 'updated_desc') === 'updated_asc') selected @endif>{{ __('adamsmartsearchui::messages.updated_oldest') }}</option>
+                            <option value="id_desc" @if(($sort ?? 'updated_desc') === 'id_desc') selected @endif>{{ __('adamsmartsearchui::messages.ticket_highest') }}</option>
+                            <option value="id_asc" @if(($sort ?? 'updated_desc') === 'id_asc') selected @endif>{{ __('adamsmartsearchui::messages.ticket_lowest') }}</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.folder') }}</label>
-                    <div class="col-sm-4">
-                        <select class="form-control" name="folder_id" @if(empty($foldersOk)) disabled @endif>
+                <details class="smart-more-filters" @if($extraCount) open @endif>
+                    <summary>{{ __('adamsmartsearchui::messages.more_filters') }} @if($extraCount)<span class="smart-filter-count">{{ $extraCount }}</span>@endif</summary>
+                    <div class="smart-filter-grid smart-extra-grid">
+                    <div class="smart-filter">
+                        <label for="smart-folder_id">{{ __('adamsmartsearchui::messages.folder') }}</label>
+                        <select class="form-control" id="smart-folder_id" name="folder_id" @if(empty($foldersOk)) disabled @endif>
                             <option value="0" @if((int)($folderId ?? 0) === 0) selected @endif>{{ __('adamsmartsearchui::messages.any_folder') }}</option>
                             @if (!empty($foldersOk) && !empty($folders) && is_array($folders))
                                 @foreach ($folders as $f)
@@ -86,32 +108,29 @@
                             @endif
                         </select>
                     </div>
-
-                    <label class="col-sm-2 control-label">{{ __('adamsmartsearchui::messages.assignee') }}</label>
-                    <div class="col-sm-4">
-                        <select class="form-control" name="assignee_id">
-                            <option value="0" @if((int)($assigneeId ?? 0) === 0) selected @endif>{{ __('adamsmartsearchui::messages.any_assignee') }}</option>
-                            <option value="-1" @if((int)($assigneeId ?? 0) === -1) selected @endif>{{ __('adamsmartsearchui::messages.unassigned') }}</option>
-                            @foreach (($assignees ?? []) as $assignee)
-                                <option value="{{ $assignee['id'] }}" @if((int)($assigneeId ?? 0) === (int)$assignee['id']) selected @endif>{{ $assignee['name'] }}</option>
+                    <div class="smart-filter">
+                        <label for="smart-field_id">{{ __('adamsmartsearchui::messages.field') }}</label>
+                        <select class="form-control" id="smart-field_id" name="field_id">
+                            <option value="0">{{ __('adamsmartsearchui::messages.any_custom_field') }}</option>
+                            @foreach ($fields as $f)
+                                <option value="{{ $f['id'] }}" @if((int)$fieldId === (int)$f['id']) selected @endif>{{ $f['name'] }}</option>
                             @endforeach
                         </select>
                     </div>
-                </div>
-
-                <div class="form-group">
-                    <div class="col-sm-offset-2 col-sm-10">
+                    </div>
+                    <div class="smart-content-option">
                         <label class="checkbox-inline adamsmartsearchui-content-search-option">
-                            <input
-                                type="checkbox"
-                                name="search_content"
-                                value="1"
+                            <input type="checkbox" name="search_content" value="1"
                                 @if(!empty($searchContent)) checked @endif
                                 @if(empty($contentSearchAvailable) || !empty($fieldId)) disabled @endif
-                            >
+                                data-content-available="{{ !empty($contentSearchAvailable) ? '1' : '0' }}"
+                                data-help-field="{{ __('adamsmartsearchui::messages.content_search_custom_field_disabled') }}"
+                                data-help-unavailable="{{ __('adamsmartsearchui::messages.content_search_unavailable') }}"
+                                data-help-available="{{ __('adamsmartsearchui::messages.content_search_help', ['min' => $contentMinQueryLength]) }}"
+                                aria-describedby="smart-content-help">
                             {{ __('adamsmartsearchui::messages.search_message_content') }}
                         </label>
-                        <p class="help-block adamsmartsearchui-content-search-help">
+                        <p class="help-block adamsmartsearchui-content-search-help" id="smart-content-help">
                             @if (!empty($fieldId))
                                 {{ __('adamsmartsearchui::messages.content_search_custom_field_disabled') }}
                             @elseif (empty($contentSearchAvailable))
@@ -120,12 +139,37 @@
                                 {{ __('adamsmartsearchui::messages.content_search_help', ['min' => $contentMinQueryLength]) }}
                             @endif
                         </p>
-                        <button type="submit" class="btn btn-primary">{{ __('adamsmartsearchui::messages.search') }}</button>
                     </div>
+                </details>
+                <div class="smart-filter-footer">
+                    <span class="text-muted">{{ trans_choice('adamsmartsearchui::messages.active_filter_count', $filterCount, ['count' => $filterCount]) }}</span>
+                    <button type="submit" class="btn btn-primary btn-sm">{{ __('adamsmartsearchui::messages.apply_filters') }}</button>
                 </div>
             </form>
         </div>
-    </div>
+    </section>
+
+    @if(count($activeFilters))
+        <div class="smart-active-filters" aria-label="{{ __('adamsmartsearchui::messages.applied_filters') }}">
+            <strong>{{ __('adamsmartsearchui::messages.applied_filters') }}</strong>
+            @foreach($activeFilters as $key => $filter)
+                @php
+                    $removeParams = array_merge($currentParams, [$key => $filter[2]]);
+                    if ($key === 'mailbox_id') {
+                        $removeParams['folder_id'] = 0;
+                        $removeParams['field_id'] = 0;
+                        $removeParams['assignee_id'] = 0;
+                    }
+                    $filterLabel = $filter[0].($filter[1] !== '' ? ': '.$filter[1] : '');
+                @endphp
+                <a class="smart-filter-chip" href="{{ route('adamsmartsearchui.search', $removeParams) }}"
+                    aria-label="{{ __('adamsmartsearchui::messages.remove_filter', ['filter' => $filterLabel]) }}">
+                    {{ $filterLabel }} <span aria-hidden="true">×</span>
+                </a>
+            @endforeach
+            <a class="smart-clear-filters" href="{{ route('adamsmartsearchui.search', ['advanced' => 1, 'q' => $q]) }}">{{ __('adamsmartsearchui::messages.clear_filters') }}</a>
+        </div>
+    @endif
 
     @if ($q && mb_strlen($q) < (int)config('adamsmartsearchui.min_query_len', 2))
         <div class="alert alert-warning">{{ __('adamsmartsearchui::messages.query_too_short') }}</div>
@@ -142,7 +186,7 @@
     @endif
 
     @if (!$error && ($q || ($mode ?? '') === 'recent'))
-        <div class="adamsmartsearch-results-meta">
+        <div class="adamsmartsearch-results-meta smart-results-heading" role="status">
             @if (($mode ?? '') === 'recent')
                 <strong>{{ __('adamsmartsearchui::messages.recent_conversations') }}</strong>
                 <span class="text-muted">&mdash; {{ __('adamsmartsearchui::messages.total_count', ['count' => $total]) }}</span>
@@ -163,15 +207,22 @@
                     <span class="text-muted">{{ __('adamsmartsearchui::messages.showing_on_page', ['count' => count($results)]) }}</span>
                 @endif
             @endif
+            <span class="smart-page-number">{{ __('adamsmartsearchui::messages.page_number', ['page' => $page]) }}</span>
         </div>
 
-        @if (!count($results) && ($mode ?? '') !== 'recent' && mb_strlen($q) >= (int)config('adamsmartsearchui.min_query_len', 2))
-            <div class="alert alert-info">{{ __('adamsmartsearchui::messages.no_matches') }}</div>
+        @if (!count($results) && (($mode ?? '') === 'recent' || mb_strlen($q) >= (int)config('adamsmartsearchui.min_query_len', 2)) && empty($contentSearchTooShort) && empty($contentSearchUnavailable))
+            <div class="smart-empty-state">
+                <i class="glyphicon glyphicon-search" aria-hidden="true"></i>
+                <strong>{{ __('adamsmartsearchui::messages.no_matches') }}</strong>
+                <p>{{ __('adamsmartsearchui::messages.empty_hint') }}</p>
+                @if($filterCount)<a class="btn btn-default" href="{{ route('adamsmartsearchui.search', ['advanced' => 1, 'q' => $q]) }}">{{ __('adamsmartsearchui::messages.clear_filters') }}</a>@endif
+                @if($page > 1)<a class="btn btn-default" href="{{ route('adamsmartsearchui.search', $currentParams) }}">{{ __('adamsmartsearchui::messages.first_page') }}</a>@endif
+            </div>
         @endif
 
         @if (count($results))
             @php
-                $baseSort = request()->except('page');
+                $baseSort = $currentParams;
                 $sortVal = $sort ?? 'updated_desc';
                 $nextSortId = ($sortVal === 'id_desc') ? 'id_asc' : 'id_desc';
                 $nextSortUpdated = ($sortVal === 'updated_desc') ? 'updated_asc' : 'updated_desc';
@@ -266,17 +317,18 @@
                         <thead>
                             <tr>
                                 <th class="adamsmartsearchui-col-check" scope="col"></th>
-                                <th class="adamsmartsearchui-col-conversation" scope="col">
+                                <th class="adamsmartsearchui-col-conversation" scope="col" aria-sort="{{ $sortVal === 'id_desc' ? 'descending' : ($sortVal === 'id_asc' ? 'ascending' : 'none') }}">
                                     <a href="{{ route('adamsmartsearchui.search', array_merge($baseSort, ['sort' => $nextSortId])) }}">
                                         {{ __('adamsmartsearchui::messages.conversation') }}{{ $idArrow }}
                                     </a>
                                 </th>
                                 <th scope="col">{{ __('adamsmartsearchui::messages.subject') }}</th>
+                                <th scope="col" class="smart-mailbox-col">{{ __('adamsmartsearchui::messages.mailbox') }}</th>
                                 @if ($fieldId && !empty($selectedField))
                                     <th class="adamsmartsearchui-col-field" scope="col">{{ $selectedField['name'] }}</th>
                                 @endif
                                 <th class="adamsmartsearchui-col-status" scope="col">{{ __('adamsmartsearchui::messages.status') }}</th>
-                                <th scope="col">
+                                <th scope="col" aria-sort="{{ $sortVal === 'updated_desc' ? 'descending' : ($sortVal === 'updated_asc' ? 'ascending' : 'none') }}">
                                     <a href="{{ route('adamsmartsearchui.search', array_merge($baseSort, ['sort' => $nextSortUpdated])) }}">
                                         {{ __('adamsmartsearchui::messages.updated') }}{{ $updatedArrow }}
                                     </a>
@@ -338,6 +390,7 @@
                                             @endforeach
                                         </a>
                                     </td>
+                                    <td class="smart-mailbox-col">{{ $mailboxNames[(int)($result['mailbox_id'] ?? 0)] ?? '—' }}</td>
                                     @if ($fieldId && !empty($selectedField))
                                         <td>{{ $result['field_value'] ?? '' }}</td>
                                     @endif
@@ -358,7 +411,7 @@
                     $hasNext = !empty($totalExact)
                         ? (($page * $perPage) < $total)
                         : !empty($hasMore);
-                    $base = request()->except('page');
+                    $base = $currentParams;
                 @endphp
                 <nav class="adamsmartsearch-pager" aria-label="{{ __('adamsmartsearchui::messages.pagination') }}">
                     <ul class="pager">

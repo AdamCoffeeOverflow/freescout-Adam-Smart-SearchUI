@@ -17,7 +17,6 @@
     data-show-inline="{{ config('adamsmartsearchui.show_topbar') ? '1' : '0' }}"
     data-i18n-inline-placeholder="{{ __('adamsmartsearchui::messages.inline_placeholder') }}"
     data-i18n-focus-search="{{ __('adamsmartsearchui::messages.focus_search') }}"
-    data-i18n-advanced="{{ __('adamsmartsearchui::messages.advanced') }}"
     data-i18n-advanced-search="{{ __('adamsmartsearchui::messages.advanced_search') }}"
     data-i18n-advanced-hint="{{ __('adamsmartsearchui::messages.advanced_hint') }}"
     data-i18n-open-smart-search="{{ __('adamsmartsearchui::messages.open_smart_search') }}"
