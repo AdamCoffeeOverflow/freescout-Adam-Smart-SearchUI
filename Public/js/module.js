@@ -407,6 +407,9 @@
 
       bindSmartSearchMailboxFields();
 
+      // FreeScout 1.8.255 provides its own desktop search form and mobile dropdown.
+      var nativeSearchForm = document.querySelector('form.nav-search-form');
+
       function ensureInlineTopbarSearch() {
         try {
           if (!showInline || !smartUrl) {
@@ -525,10 +528,15 @@
 
           placeInlineSearchItem();
 
-          // Autosuggest dropdown (lightweight).
+          bindTopbarSearch(li, li.querySelector('form.adamsmartsearchui-inline-form'), placeInlineSearchItem, isMobileTopbarLayout);
+        } catch (e) {
+          // no-op
+        }
+      }
+
+      function bindTopbarSearch(li, formEl, placeInlineSearchItem, isMobileTopbarLayout) {
           try {
-            var formEl = li.querySelector('form.adamsmartsearchui-inline-form');
-            var inputEl = li.querySelector('input.adamsmartsearchui-inline-input');
+            var inputEl = formEl && formEl.querySelector('input[name="q"]');
             var moreBtn = li.querySelector('button.adamsmartsearchui-more');
             if (formEl && inputEl) {
               // "More" always opens the Smart Search page (dumb-proof escape hatch).
@@ -617,8 +625,10 @@
               }
 
               function showDd() {
+                if (!inputEl.getClientRects().length || document.activeElement !== inputEl) return;
                 positionDd();
                 dd.style.display = 'block';
+                if (nativeSearchForm === formEl) li.classList.add('adamsmartsearchui-native-suggest-open');
               }
 
               // Magnifier follows the same native GET submit path as Enter.
@@ -640,6 +650,7 @@
 
               function hideDd() {
                 dd.style.display = 'none';
+                li.classList.remove('adamsmartsearchui-native-suggest-open');
                 clearNode(dd);
                 activeIndex = -1;
                 lastItems = [];
@@ -934,6 +945,7 @@
 
               var fetchSuggest = debounce(function () {
                 try {
+                  if (document.activeElement !== inputEl) return;
                   var q = (inputEl.value || '').trim();
                   // Empty input: show last 5 searches.
                   if (!q) {
@@ -959,7 +971,7 @@
                         return r.json();
                       })
                       .then(function (data) {
-                        renderDd((data && data.items) || []);
+                        if (document.activeElement === inputEl && (inputEl.value || '').trim() === q) renderDd((data && data.items) || []);
                       })
                       .catch(function () {
                         hideDd();
@@ -967,7 +979,7 @@
                   } else if (window.jQuery && typeof window.jQuery.getJSON === 'function') {
                     window.jQuery.getJSON(url)
                       .done(function (data) {
-                        renderDd((data && data.items) || []);
+                        if (document.activeElement === inputEl && (inputEl.value || '').trim() === q) renderDd((data && data.items) || []);
                       })
                       .fail(function () {
                         hideDd();
@@ -1097,7 +1109,8 @@
                 try {
                   placeInlineSearchItem();
                   if (dd.style.display === 'block') {
-                    positionDd();
+                    if (!inputEl.getClientRects().length) hideDd();
+                    else positionDd();
                   }
                 } catch (e) {}
               });
@@ -1113,14 +1126,21 @@
           } catch (e) {
             // no-op
           }
-        } catch (e) {
-          // no-op
-        }
       }
 
       // Core magnifier dropdown form
       var form = document.querySelector('form.form-nav-search');
-      if (form) {
+      if (nativeSearchForm && smartUrl && showInline) {
+        // Keep native markup, target, accessible labels and quick links intact.
+        nativeSearchForm.setAttribute('action', smartUrl);
+        var nativeLi = nativeSearchForm.closest('li.nav-search');
+        if (nativeLi) bindTopbarSearch(nativeLi, nativeSearchForm, function () {}, function () { return false; });
+        if (form) {
+          form.setAttribute('action', smartUrl);
+          var mobileLi = form.closest('li');
+          if (mobileLi) bindTopbarSearch(mobileLi, form, function () {}, function () { return true; });
+        }
+      } else if (form && !nativeSearchForm) {
         if (hideCore) {
           // Hide the core magnifier icon/trigger when explicitly configured.
           var iconHide = document.getElementById('search-dt');
@@ -1152,7 +1172,7 @@
       }
 
       // Add the always-visible inline bar (right side).
-      ensureInlineTopbarSearch();
+      if (!nativeSearchForm) ensureInlineTopbarSearch();
 
       // Keyboard shortcut: '/' focuses the topbar search (like GitHub, Slack, etc.)
       document.addEventListener('keydown', function (ev) {
@@ -1164,7 +1184,8 @@
           if (isSlash && (ev.metaKey || ev.ctrlKey || ev.altKey)) return;
           if (isTypingTarget(ev.target)) return;
 
-          var inlineInput = document.querySelector('#adamsmartsearchui-inline-li input.adamsmartsearchui-inline-input');
+          var inlineInput = nativeSearchForm ? nativeSearchForm.querySelector('input[name="q"]') : document.querySelector('#adamsmartsearchui-inline-li input.adamsmartsearchui-inline-input');
+          if (nativeSearchForm && (!showInline || !inlineInput || !inlineInput.getClientRects().length || isCtrlK)) return;
           if (inlineInput) {
             ev.preventDefault();
             inlineInput.focus();
@@ -1175,7 +1196,7 @@
 
       // If user clicks the magnifier icon, focus the input.
       var icon = document.getElementById('search-dt');
-      if (icon && form && useCore) {
+      if (icon && form && (useCore || (nativeSearchForm && smartUrl && showInline))) {
         icon.addEventListener('click', function () {
           setTimeout(function () {
             try {
