@@ -69,7 +69,6 @@ return [
     // Inline topbar + suggest (JS)
     'inline_placeholder' => 'Search…',
     'focus_search' => 'Focus search',
-    'advanced' => 'Advanced',
     'advanced_search' => 'Advanced Search',
     'advanced_hint' => 'Search with filters and more options',
     'open_smart_search' => 'Open Smart Search',
