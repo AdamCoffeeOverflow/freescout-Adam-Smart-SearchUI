@@ -100,6 +100,33 @@ No FreeScout core files are modified.
 
 The module can also be updated from **Manage → Modules** when an update is available.
 
+## UpdateGuard
+
+[Modules Updates Guard](https://github.com/00MY00/UpdateGuard) can verify this module without a custom integration.
+
+The read-only installation/integration health check is registered as `adamsmartsearchui:health` (`healthCommand` in `module.json`):
+
+```bash
+php artisan adamsmartsearchui:health
+php artisan adamsmartsearchui:health --json
+```
+
+Exit code 0 means healthy. Exit code 1 means unhealthy. The check does not write, migrate, or contact the network. It confirms the module files, classes, views, routes, a read of `conversations`, and the readability of published CSS/JS files. This verifies installation and integration wiring only; it does not execute searches, validate search results, or exercise bulk-action functionality.
+
+Release archives are checked with `SHA256SUMS` (`sha256sumsUrl`), in `sha256sum` form:
+
+```text
+<64 hex>  AdamSmartSearchUI.zip
+```
+
+### Release procedure
+
+1. Create a draft release and attach the final `AdamSmartSearchUI.zip`.
+2. Publish the release and confirm the SHA256SUMS workflow succeeds.
+3. Confirm `SHA256SUMS` is attached to the same release.
+
+If the ZIP was attached after publication or the workflow failed, open Actions → Publish SHA256SUMS → Run workflow and enter the exact release tag. Matching existing checksums are left unchanged; mismatches fail without replacing assets. Never replace a published ZIP or checksum; publish a new version if correction is needed.
+
 ## Support
 
 - Website: [adamcoffeeoverflow.com](https://adamcoffeeoverflow.com)
