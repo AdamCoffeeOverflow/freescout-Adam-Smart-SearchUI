@@ -1,0 +1,138 @@
+name: FreeScout 1.8.255 UI compatibility fixtures
+on:
+  push:
+    branches: ['compat-validation/1.8.255']
+    paths: ['.github/workflows/freescout-ui-compat.yml']
+permissions:
+  contents: read
+jobs:
+  browser-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: freescout-help-desk/freescout
+          ref: e84ef40267075c8f76ebda80c023fd3f5a08d69d
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AdamCoffeeOverflow/freescout-Adam-Smart-SearchUI
+          ref: b92c8b601baade037b179c200412ee88db665157
+          path: search
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AdamCoffeeOverflow/freescout-ticket-aging-colors
+          ref: 5f78cad2d1c8e9b177edf0e8e0fe8581403f5573
+          path: aging
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AdamCoffeeOverflow/freescout-Overflow-Achievement
+          ref: 9ed94c810c37d049fcb098efef5616beb6e82f10
+          path: achievement
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AdamCoffeeOverflow/freescout-calendar-module
+          ref: f79162061e01e4e7dc5ca65df1b3f7d46513f4c6
+          path: calendar
+          persist-credentials: false
+      - name: Verify exact source and run browser fixtures
+        run: |
+          set -euo pipefail
+          test "$(git -C core rev-parse HEAD)" = 'e84ef40267075c8f76ebda80c023fd3f5a08d69d'
+          test "$(git -C search rev-parse HEAD)" = 'b92c8b601baade037b179c200412ee88db665157'
+          test "$(git -C aging rev-parse HEAD)" = '5f78cad2d1c8e9b177edf0e8e0fe8581403f5573'
+          test "$(git -C achievement rev-parse HEAD)" = '9ed94c810c37d049fcb098efef5616beb6e82f10'
+          test "$(git -C calendar rev-parse HEAD)" = 'f79162061e01e4e7dc5ca65df1b3f7d46513f4c6'
+          python3 - <<'PY'
+          import pathlib, subprocess, tempfile, json, re, os
+          root = pathlib.Path.cwd()
+          for module, version in [('search','2.8.4'),('aging','1.1.14'),('achievement','2.0.16')]:
+              assert json.loads((root/module/'module.json').read_text())['version'] == version
+              assert (root/module/'version.txt').read_text().strip() == version
+          for p in (root/'aging'/'Providers').glob('*.php'):
+              subprocess.run(['php','-l',str(p)],check=True)
+          def asset(path, kind='css'):
+              uri=(root/path).as_uri()
+              return '<link rel="stylesheet" href="'+uri+'">' if kind=='css' else '<script src="'+uri+'"></script>'
+          core_css = ''.join(asset('core/public/css/'+f) for f in ['bootstrap.css','style.css','dark.css'])
+          pre = '''<script>
+          window.failures=[];
+          window.addEventListener('error',function(e){if(e.message)failures.push(e.message);});
+          function check(ok, message){if(!ok)failures.push(message);}
+          function finish(){document.body.setAttribute('data-qa',failures.length?'FAIL':'PASS');document.getElementById('qa-result').textContent=failures.join(' | ');}
+          function token(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
+          function cssColor(value){var el=document.createElement('span');el.style.color=value;document.body.appendChild(el);var v=getComputedStyle(el).color;el.remove();return v;}
+          </script>'''
+          def run(name, body, css='', scripts='', width=1280, mode='light'):
+              attr='' if mode=='legacy' else ' data-fs-mode="'+mode+'"'+(' class="dm"' if mode=='dark' else '')
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=pathlib.Path(tmp)/'fixture.html'
+                  p.write_text('<!doctype html><html'+attr+'><head><meta charset="utf-8">'+core_css+css+pre+'</head><body><pre id="qa-result"></pre>'+body+scripts+'</body></html>')
+                  cmd=['google-chrome','--headless','--no-sandbox','--disable-gpu','--allow-file-access-from-files','--disable-dev-shm-usage','--window-size='+str(width)+',900','--user-data-dir='+tmp+'/profile','--virtual-time-budget=2200','--dump-dom',p.as_uri()]
+                  out=subprocess.run(cmd,capture_output=True,text=True,timeout=45,check=True).stdout
+                  result=re.search(r'<pre id="qa-result">(.*?)</pre>',out,re.S)
+                  print(name, 'PASS' if 'data-qa="PASS"' in out else 'FAIL', (result.group(1) if result else out[-1200:]))
+                  if 'data-qa="PASS"' not in out:
+                      print(out[-2000:])
+                      raise RuntimeError(name+' failed')
+          config='<span hidden id="adamsmartsearchui-config" data-search-url="/smart-search" data-suggest-url="/suggest" data-user-id="1" data-show-inline="1" data-use-core="0" data-hide-core="1"></span>'
+          native='''<nav class="navbar navbar-default"><div class="container"><div class="navbar-collapse collapse in"><ul class="nav navbar-nav"><li>Mailbox</li></ul><ul class="nav navbar-nav navbar-right"><li class="nav-search hidden-xs hidden-sm"><form class="nav-search-form" method="get" target="_blank" action="/search"><i class="glyphicon glyphicon-search"></i><div class="input-group"><input type="search" name="q"><span class="input-group-btn"><button type="submit">Search</button></span></div></form><ul class="nav-search-menu"><li><a href="/search?assigned=1">My open conversations</a></li></ul></li><li class="dropdown open hidden-md hidden-lg"><a id="search-dt">Search</a><ul class="dropdown-menu"><li><form class="form-inline form-nav-search" action="/search"><div class="input-group"><input type="text" name="q"><span class="input-group-btn"><button type="submit">Search</button></span></div></form></li></ul></li></ul></div></div></nav>'''
+          mock='''<script>window.fetch=function(){return Promise.resolve({json:function(){return Promise.resolve({items:[{id:7,url:"/conversation/7",subject:"Fixture ticket"}]});}});};</script>'''
+          def search_case(mobile):
+              selector='.form-nav-search' if mobile else '.nav-search-form'
+              js='''<script>document.addEventListener('DOMContentLoaded',function(){
+                var desktop=document.querySelector('.nav-search-form'), mobile=document.querySelector('.form-nav-search');
+                check(desktop.getAttribute('action')==='/smart-search','desktop action');
+                check(mobile.getAttribute('action')==='/smart-search','mobile action');
+                check(desktop.target==='_blank','native target retained');
+                check(!document.getElementById('adamsmartsearchui-inline-li'),'duplicate search inserted');
+                var form=document.querySelector(SELECTOR), input=form.querySelector('input');
+                input.focus();input.value='Fixture';input.dispatchEvent(new Event('input',{bubbles:true}));
+                setTimeout(function(){
+                  var visible=Array.from(document.querySelectorAll('.adamsmartsearchui-suggest')).filter(function(x){return x.style.display==='block';});
+                  check(visible.length===1,'expected one suggestion panel, got '+visible.length);
+                  check(visible.length && visible[0].querySelector('a[data-kind=conv]') && visible[0].querySelector('a[data-kind=conv]').getAttribute('href')==='/conversation/7','suggestion routing');
+                  if(SELECTOR==='.nav-search-form')check(getComputedStyle(document.querySelector('.nav-search-menu')).display==='none','native quick links overlap');
+                  input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+                  check(!Array.from(document.querySelectorAll('.adamsmartsearchui-suggest')).some(function(x){return x.style.display==='block';}),'Escape did not close suggestions');
+                  if(SELECTOR==='.nav-search-form')check(!document.querySelector('.nav-search').classList.contains('adamsmartsearchui-native-suggest-open'),'quick links not restored');
+                  finish();
+                },700);
+              });</script>'''.replace('SELECTOR',json.dumps(selector))
+              run('native search '+('mobile' if mobile else 'desktop'),native+config,asset('search/Public/css/module.css'),mock+asset('search/Public/js/module.js','js')+js,width=600 if mobile else 1280)
+          search_case(False)
+          search_case(True)
+          legacy='<nav class="navbar"><div class="navbar-collapse"><ul class="nav navbar-nav"></ul><ul class="nav navbar-nav navbar-right"><li class="web-notifications"></li></ul></div></nav>'
+          run('legacy search fallback',legacy+config,asset('search/Public/css/module.css'),mock+asset('search/Public/js/module.js','js')+'''<script>document.addEventListener('DOMContentLoaded',function(){check(document.querySelectorAll('#adamsmartsearchui-inline-li').length===1,'legacy form missing');finish();});</script>''',mode='legacy')
+          rows='''<table class="table table-conversations"><tbody><tr class="conv-row conv-active" id="plain"><td class="conv-current"></td><td class="conv-customer">Customer</td><td class="conv-subject"><a>Plain</a></td></tr><tr class="conv-row conv-active adamtac-row adamtac-red adamtac-no-pulse" id="aged"><td class="conv-current"></td><td class="conv-customer">Customer</td><td class="conv-subject"><a><span class="adamtac-row-marker"></span>Ticket</a></td></tr><tr class="conv-row conv-active adamtac-row adamtac-yellow" id="pulse"><td class="conv-current"></td><td class="conv-customer">Customer</td><td class="conv-subject"><a>Pulse</a></td></tr></tbody></table>'''
+          for mode in ['light','dark']:
+              run('native desktop aging '+mode,rows,asset('aging/Public/css/module.css'),'''<script>document.addEventListener('DOMContentLoaded',function(){
+                var cell=document.querySelector('#aged td.conv-current'), plain=document.querySelector('#plain td.conv-current'), pulse=document.querySelector('#pulse td.conv-current');
+                check(getComputedStyle(cell,'::before').content==='none','duplicate pseudo bar');
+                check(getComputedStyle(cell).boxShadow.indexOf('183, 28, 28')>=0,'native shadow not red: '+getComputedStyle(cell).boxShadow);
+                check(getComputedStyle(cell).animationName==='none','static mode animates');
+                check(getComputedStyle(pulse).animationName==='adamtac-native-bar','native pulse missing');
+                check(getComputedStyle(cell).width===getComputedStyle(plain).width,'native cell width changed');
+                check(getComputedStyle(document.querySelector('.adamtac-row-marker')).display==='none','desktop marker visible');
+                finish();
+              });</script>''',mode=mode)
+          run('native responsive aging',rows,asset('aging/Public/css/module.css'),'''<script>document.addEventListener('DOMContentLoaded',function(){var cell=document.querySelector('#aged td.conv-current');check(getComputedStyle(cell,'::before').content==='none','desktop overlay on mobile');check(getComputedStyle(document.querySelector('.adamtac-row-marker')).display==='block','mobile marker missing');finish();});</script>''',width=600)
+          for mode in ['light','dark']:
+              run('achievement appearance '+mode,'<nav class="navbar"><span class="nav-user"><span class="oa-user-level">10</span></span></nav><div class="oa-card">Achievement</div><div class="oa-modal">Details</div>',asset('achievement/Public/css/module.css'),'''<script>document.addEventListener('DOMContentLoaded',function(){check(getComputedStyle(document.querySelector('.oa-user-level')).color===cssColor(token('--fs-nav-accent-text')),'badge color');check(getComputedStyle(document.querySelector('.oa-card')).backgroundColor===cssColor(token('--fs-surface')),'card surface');check(getComputedStyle(document.querySelector('.oa-modal')).backgroundColor===cssColor(token('--fs-surface')),'modal surface');finish();});</script>''',mode=mode)
+          blade=(root/'calendar/Resources/views/partials/scripts.blade.php').read_text()
+          snippet=blade.split('// FreeScout 1.8.255 owns the active light/dark mode and palette.',1)[1].split('// Calendar picker',1)[0]
+          script=asset('calendar/Public/js/moment.min.js','js')+asset('calendar/Public/js/toastui-calendar.min.js','js')+'''<script>document.addEventListener('DOMContentLoaded',function(){var calendar=new tui.Calendar(document.getElementById('calendar'),{defaultView:'week',usageStatistics:false});
+          '''+snippet+'''
+          check(calendar.getOptions().theme.common.backgroundColor===token('--fs-surface'),'initial calendar theme');
+          document.documentElement.classList.add('dm');document.documentElement.setAttribute('data-fs-mode','dark');
+          setTimeout(function(){check(calendar.getOptions().theme.common.backgroundColor===token('--fs-surface'),'calendar live dark theme');finish();},300);
+          });</script>'''
+          run('calendar appearance and live switch','<div class="ljpc_calendar_module"><div id="calendar" style="height:600px"></div></div>',asset('calendar/Public/css/toastui-calendar.min.css')+asset('calendar/Public/css/default.css'),script)
+          print('All browser fixtures passed. These are not a live FreeScout installation test.')
+          
+          PY
