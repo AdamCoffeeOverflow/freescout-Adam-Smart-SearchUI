@@ -123,6 +123,10 @@
                             <input type="checkbox" name="search_content" value="1"
                                 @if(!empty($searchContent)) checked @endif
                                 @if(empty($contentSearchAvailable) || !empty($fieldId)) disabled @endif
+                                data-content-available="{{ !empty($contentSearchAvailable) ? '1' : '0' }}"
+                                data-help-field="{{ __('adamsmartsearchui::messages.content_search_custom_field_disabled') }}"
+                                data-help-unavailable="{{ __('adamsmartsearchui::messages.content_search_unavailable') }}"
+                                data-help-available="{{ __('adamsmartsearchui::messages.content_search_help', ['min' => $contentMinQueryLength]) }}"
                                 aria-describedby="smart-content-help">
                             {{ __('adamsmartsearchui::messages.search_message_content') }}
                         </label>
