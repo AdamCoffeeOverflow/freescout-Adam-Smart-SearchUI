@@ -1,0 +1,30 @@
+name: Publish approved release draft
+on:
+  push:
+    branches: ['release-draft/2.8.3']
+    paths: ['.github/workflows/publish-approved-draft.yml']
+permissions:
+  contents: write
+concurrency:
+  group: publish-2.8.3
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Publish the existing approved draft without altering assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GH_REPO/releases/480487649"
+          current="$(gh api "$endpoint")"
+          jq -e --arg tag '2.8.3' --arg target 'f2d3ca3510d853226be71f24c27b6fe504129eec' --argjson ids '[874910152,874910154]' '(.tag_name == $tag) and (.target_commitish == $target) and ([.assets[].id] | sort == ($ids | sort)) and (all(.assets[]; .state == "uploaded"))' <<< "$current" >/dev/null
+          if jq -e '.draft == false' <<< "$current" >/dev/null; then
+            echo 'Already published; nothing to change.'
+            exit 0
+          fi
+          gh api --method PATCH "$endpoint" -F draft=false -f make_latest=true --jq '{tag_name,draft,published_at,html_url,assets:[.assets[].name]}'
+          gh api "$endpoint" --jq '.draft' | grep -Fx false
