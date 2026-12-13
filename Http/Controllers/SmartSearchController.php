@@ -135,7 +135,7 @@ class SmartSearchController extends Controller
 
         // Native behavior: if user entered a conversation ID (or thread ID), jump directly to the conversation.
         // FreeScout core routes by conversations.id.
-        if ($schemaOk && !$fieldId && $q !== '' && mb_strlen($q) >= (int)config('adamsmartsearchui.min_query_len', 2)) {
+        if ((string)$request->get('advanced', '') !== '1' && $schemaOk && !$fieldId && $q !== '' && mb_strlen($q) >= (int)config('adamsmartsearchui.min_query_len', 2)) {
             $numericTicket = $this->normalizeTicketNumberExact($q);
             if ($numericTicket !== null && $this->isStrictNumericQuery($q)) {
                 $ids = $allowedMailboxIds;
