@@ -1,0 +1,62 @@
+# Attach SHA256SUMS to a GitHub release that already contains AdamSmartSearchUI.zip.
+# UpdateGuard reads sha256sumsUrl from module.json, which points at this asset.
+name: Publish SHA256SUMS
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact release tag to verify
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  sha256sums:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hash the release zip and upload SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+          INPUT_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || '' }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-${EVENT_TAG:-}}"
+          if [ -z "$tag" ]; then
+            echo "::error::An explicit release tag is required."
+            exit 1
+          fi
+
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          if ! gh release download "$tag" --pattern AdamSmartSearchUI.zip --dir "$work"; then
+            echo "::error::ZIP download failed. Verify the release asset and rerun for tag $tag."
+            exit 1
+          fi
+          test -f "$work/AdamSmartSearchUI.zip"
+          # sha256sum text mode writes two spaces before the basename. UpdateGuard
+          # looks that basename up against latestVersionZipUrl.
+          (
+            cd "$work"
+            sha256sum AdamSmartSearchUI.zip
+          ) > "$work/SHA256SUMS"
+          grep -Eq '^[a-f0-9]{64}  AdamSmartSearchUI\.zip$' "$work/SHA256SUMS"
+          cat "$work/SHA256SUMS"
+          existing="$(gh release view "$tag" --json assets --jq '[.assets[].name] | index("SHA256SUMS") != null')"
+          if [ "$existing" = "true" ]; then
+            mkdir "$work/existing"
+            gh release download "$tag" --pattern SHA256SUMS --dir "$work/existing"
+            if cmp -s "$work/SHA256SUMS" "$work/existing/SHA256SUMS"; then
+              echo "Existing SHA256SUMS matches. Nothing to do."
+              exit 0
+            fi
+            echo "::error::Existing checksum differs. Refusing to overwrite released assets."
+            exit 1
+          fi
+          gh release upload "$tag" "$work/SHA256SUMS"
