@@ -6,6 +6,18 @@ return [
     'schema_missing' => 'The FreeScout conversations table is unavailable.',
     'heading' => 'Smart Search',
 
+    'workspace_intro' => 'Find conversations by keyword, ticket number, customer or filters.',
+    'search_filters' => 'Search and filters',
+    'reset_filters' => 'Reset all',
+    'more_filters' => 'More filters',
+    'apply_filters' => 'Apply filters',
+    'active_filter_count' => '{0} No filters applied|{1} :count filter applied|[2,*] :count filters applied',
+    'applied_filters' => 'Applied filters',
+    'remove_filter' => 'Remove :filter',
+    'clear_filters' => 'Clear filters',
+    'page_number' => 'Page :page',
+    'empty_hint' => 'Try a different search term or remove a filter.',
+    'first_page' => 'First page',
     // Form
     'query' => 'Query',
     'query_placeholder' => 'Search conversations, customers, custom fields…',
