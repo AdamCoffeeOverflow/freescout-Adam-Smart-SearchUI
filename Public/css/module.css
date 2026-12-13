@@ -635,10 +635,7 @@ body.theme-dark .adamsmartsearch-pager .pager .disabled > span {
   color: #777777;
 }
 
-/* FreeScout 1.8.255 native navbar: keep core quick links unless module suggestions are visible. */
-.nav-search.adamsmartsearchui-native-suggest-open > .nav-search-menu {
-  display: none;
-}
+/* FreeScout 1.8.255 native navbar appearance. */
 html[data-fs-mode] .adamsmartsearchui-suggest {
   background: var(--fs-surface);
   border-color: var(--fs-border);
